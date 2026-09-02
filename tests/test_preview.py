@@ -20,6 +20,7 @@ from f1_telemetry_charts.preview import (
     read_package_view,
     resolve_package_asset,
 )
+from f1_telemetry_charts.recipes.registry import default_recipe_registry
 from f1_telemetry_charts.ui.server import create_app
 
 
@@ -110,6 +111,23 @@ class PackagePreviewTests(unittest.TestCase):
             asset = client.get(f"/tyres/tire_{compound}.svg")
             self.assertEqual(asset.status_code, 200, compound)
             self.assertEqual(asset.headers["content-type"], "image/svg+xml")
+
+    def test_ui_portraits_are_served_from_vite_public_path(self) -> None:
+        client = TestClient(create_app())
+
+        asset = client.get("/portraits/2023/VER.png")
+
+        self.assertEqual(asset.status_code, 200, asset.text)
+        self.assertEqual(asset.headers["content-type"], "image/png")
+
+    def test_ui_template_previews_are_served_for_all_builtin_recipes(self) -> None:
+        client = TestClient(create_app())
+
+        for recipe in default_recipe_registry().list_metadata():
+            self.assertIsNotNone(recipe.preview_asset, recipe.recipe_id)
+            asset = client.get(str(recipe.preview_asset))
+            self.assertEqual(asset.status_code, 200, recipe.recipe_id)
+            self.assertEqual(asset.headers["content-type"], "image/webp")
 
     def test_api_review_update_and_draft_regeneration(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

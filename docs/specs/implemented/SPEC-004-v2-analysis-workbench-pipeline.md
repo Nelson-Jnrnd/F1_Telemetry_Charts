@@ -947,9 +947,9 @@ receive a compatible amendment or SPEC-004 must define replacement APIs clearly.
 | -------------- | ------------------ | ------------------------------ | ---- | ------ |
 | REQ-001 | Analysis object | `src/f1_telemetry_charts/analysis/workspace.py` | `tests/test_analysis_workspace.py` | Implemented |
 | REQ-002 | Analysis save/load | `AnalysisService.create/open/save`; `/api/analysis/create`; `/api/analysis/open` | `tests/test_analysis_workspace.py` | Implemented |
-| REQ-003 | Session restore on load | `AnalysisService.open`; `DatasetSnapshot` | `tests/test_analysis_workspace.py` | Implemented |
+| REQ-003 | Session restore on load | `AnalysisService.open`; `DatasetSnapshot`; legacy coverage hydration | `tests/test_analysis_workspace.py` | Implemented through AMEND-003 |
 | REQ-004 | Session lifecycle | `AnalysisService.add_session/load_session/remove_session`; `AnalysisWorkbenchPage.tsx` | `tests/test_analysis_workspace.py`; frontend build | Implemented |
-| REQ-005 | Session snapshot | `_write_snapshot`; `_read_snapshot_dataset` | `tests/test_analysis_workspace.py` | Implemented |
+| REQ-005 | Session snapshot | `_write_snapshot`; `_read_snapshot_dataset`; dataset coverage summary | `tests/test_analysis_workspace.py` | Implemented through AMEND-003 |
 | REQ-006 | No reload during tuning | `AnalysisService.generate_charts` | `tests/test_analysis_workspace.py`; `scripts/benchmark_analysis_regeneration.py` | Implemented |
 | REQ-007 | Chart instance object | `ChartInstance` | `tests/test_analysis_workspace.py` | Implemented |
 | REQ-008 | Chart lifecycle | `AnalysisService.add_chart/update_chart/remove_chart`; chart API endpoints | `tests/test_analysis_workspace.py`; frontend build | Implemented |
@@ -970,7 +970,7 @@ receive a compatible amendment or SPEC-004 must define replacement APIs clearly.
 | SEC-002 | Plugin schema safety | schema data rendered by frontend controls | `tests/test_plugins.py`; frontend build | Implemented |
 | DATA-001 | Analysis model | `AnalysisWorkspace` | `tests/test_analysis_workspace.py` | Implemented |
 | DATA-002 | Session model | `AnalysisSession` | `tests/test_analysis_workspace.py` | Implemented |
-| DATA-003 | Dataset snapshot model | `DatasetSnapshot` | `tests/test_analysis_workspace.py` | Implemented |
+| DATA-003 | Dataset snapshot model | `DatasetSnapshot` including compact coverage metadata | `tests/test_analysis_workspace.py` | Implemented through AMEND-003 |
 | DATA-004 | Recipe parameter schema model | `RecipeParameterSchema`; `ParameterField` | `tests/test_analysis_workspace.py` | Implemented |
 | DATA-005 | Chart instance model | `ChartInstance` | `tests/test_analysis_workspace.py` | Implemented |
 | DATA-006 | Parameter preset model | `ParameterPreset` | `tests/test_analysis_workspace.py` | Implemented |
@@ -981,7 +981,7 @@ receive a compatible amendment or SPEC-004 must define replacement APIs clearly.
 | API-005 | Preset API | `/api/analysis/presets` | `tests/test_analysis_workspace.py` | Implemented |
 | API-006 | Export API | `/api/analysis/export`; `/api/analysis/review/refresh` | `tests/test_analysis_workspace.py` | Implemented |
 | UX-001 | Outline-driven Workbench | `AnalysisWorkbenchPage.tsx` | frontend build; responsive browser evidence | Implemented and responsive-verified |
-| UX-002 | Session lifecycle UX | `SessionDraftEditor`; `SessionEditor` | frontend build; Analysis API tests; Chromium loaded/add/remove-warning interaction | Implemented and verified |
+| UX-002 | Session lifecycle UX | `SessionDraftEditor`; event-led `SessionEditor`; linked chart gallery and technical disclosure | frontend build; Analysis API tests; Chromium loaded/add/remove-warning and AMEND-003 desktop interaction | Implemented and verified |
 | UX-003 | Chart tuning UX | `ChartEditor`; `ParameterControl`; Analysis asset lightbox | frontend build; API tests | Implemented |
 | UX-004 | Analysis save/load UX | Analysis top bar controls | frontend build; API tests | Implemented |
 | UX-005 | Review/export UX | `ReviewEditor`; `ExportEditor` | frontend build; API tests; Chromium save/cancel and Export inspection | Implemented and verified |
@@ -1058,6 +1058,50 @@ Implementation has started.
   lifecycle tests remain required.
 - **Human approval reference:** Nelson Jeanrenaud approved the proposed desktop
   master-detail design in the Codex task conversation on 2026-08-28.
+
+### AMEND-003
+
+- **Date:** 2026-09-01
+- **Reason:** Product review found that loaded-session detail exposed raw
+  snapshot identifiers instead of event, roster, data-availability, and
+  dependent-chart context.
+- **Changed requirements:** REQ-003, REQ-004, REQ-005, DATA-002, DATA-003,
+  API-002, UX-001, UX-002.
+- **Behavioral impact:** Snapshot metadata includes compact counts or
+  availability for laps, timing, telemetry, weather, and track geometry.
+  Existing snapshots hydrate this summary from their persisted dataset when
+  opened. The desktop loaded-session surface presents event identity,
+  team-grouped season portraits, data availability, and charts using the
+  session; technical snapshot/cache fields are progressively disclosed and
+  removal is subordinate to reload.
+- **Test impact:** Analysis tests cover new and legacy snapshot coverage.
+  Frontend typecheck/build and desktop browser interaction verify the session
+  hierarchy, data summary, team grouping, linked charts, and disclosure.
+- **Human approval reference:** Nelson Jeanrenaud approved the loaded-session
+  redesign and implementation in the Codex task conversation on 2026-09-01.
+
+### AMEND-004
+
+- **Date:** 2026-09-02
+- **Reason:** Loaded-session detail needs a stable session result and compact
+  session-global facts without reopening or recomputing the source dataset in
+  the browser.
+- **Changed requirements:** REQ-003 through REQ-005, DATA-002, DATA-003,
+  API-002, UX-001, UX-002.
+- **Behavioral impact:** Dataset snapshots persist a bounded result summary and
+  session-facts summary derived from the normalized dataset. Race/Sprint uses
+  official classification metadata; Qualifying uses official classification
+  and segment times; Practice uses official classification when present and
+  otherwise exposes recorded valid-lap timing under a distinct source label.
+  Facts include round/official identity, circuit length and corner count,
+  recorded conditions, temperature ranges, and only interruptions present in
+  source records. Legacy snapshots hydrate both summaries from their existing
+  dataset file when opened.
+- **Test impact:** Add result/facts derivation and legacy hydration tests while
+  retaining deterministic snapshot, API, and full-suite verification.
+- **Human approval reference:** Nelson Jeanrenaud approved the complete
+  recommended session-result and session-facts scope in the Codex task
+  conversation on 2026-09-02.
 
 ## Review checklist
 

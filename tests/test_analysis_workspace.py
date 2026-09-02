@@ -21,10 +21,18 @@ from f1_telemetry_charts.analysis.playback import (
 from f1_telemetry_charts.analysis.workspace import AnalysisService, list_global_presets, recipe_parameter_schema
 from f1_telemetry_charts.config.models import DataCacheConfig, SessionConfig
 from f1_telemetry_charts.data import (
+    DriverMetadata,
     LapRecord,
+    QualifyingClassificationEntry,
+    QualifyingSegmentClassification,
+    SessionDataset,
+    SessionMetadata,
+    SessionStatusRecord,
+    SourceProvenance,
     TelemetrySample,
     TimingAppRecord,
     TimingStreamRecord,
+    WeatherSample,
 )
 from f1_telemetry_charts.preview import read_package_view
 from f1_telemetry_charts.ui.server import create_app
@@ -47,6 +55,60 @@ def _mini_sector_test_samples(
 
 
 class AnalysisWorkspaceTests(unittest.TestCase):
+    def test_session_summaries_adapt_to_session_type(self) -> None:
+        base = SessionDataset(
+            metadata=SessionMetadata(season=2026, event="Test Grand Prix", session="Race", round_number=3),
+            drivers=[
+                DriverMetadata(abbreviation="AAA", classification_position=1, grid_position=2, result_status="Finished"),
+                DriverMetadata(abbreviation="BBB", classification_position=2, grid_position=1, result_status="Finished"),
+            ],
+            laps=[
+                LapRecord(driver="AAA", lap_number=1, lap_time_seconds=90.0, compound="SOFT", track_status="4"),
+                LapRecord(driver="BBB", lap_number=1, lap_time_seconds=91.0, compound="SOFT"),
+            ],
+            weather=[WeatherSample(time_seconds=0, air_temp_c=24.0, track_temp_c=35.0, rainfall=False)],
+            session_status=[SessionStatusRecord(time_seconds=10, status="Aborted")],
+            provenance=SourceProvenance(provider="test", cache_status="fixture"),
+        )
+
+        race = workspace._session_result_summary(base)
+        self.assertEqual(race["kind"], "race")
+        self.assertEqual(race["status"], "available")
+        self.assertEqual(race["rows"][0]["positions_gained"], 1)
+
+        qualifying = base.model_copy(
+            update={
+                "metadata": base.metadata.model_copy(update={"session": "Qualifying"}),
+                "qualifying_segments": [
+                    QualifyingSegmentClassification(
+                        segment="Q1",
+                        entries=[QualifyingClassificationEntry(driver="AAA", position=1, time_seconds=89.5)],
+                    )
+                ],
+            },
+            deep=True,
+        )
+        qualifying_result = workspace._session_result_summary(qualifying)
+        self.assertEqual(qualifying_result["kind"], "qualifying")
+        self.assertEqual(qualifying_result["rows"][0]["segment_times"], {"Q1": 89.5})
+
+        practice = base.model_copy(
+            update={
+                "metadata": base.metadata.model_copy(update={"session": "FP1"}),
+                "drivers": [driver.model_copy(update={"classification_position": None}) for driver in base.drivers],
+            },
+            deep=True,
+        )
+        practice_result = workspace._session_result_summary(practice)
+        self.assertEqual(practice_result["kind"], "practice")
+        self.assertEqual(practice_result["source"], "Recorded timing")
+        self.assertEqual([row["driver"] for row in practice_result["rows"]], ["AAA", "BBB"])
+
+        facts = workspace._session_facts_summary(base)
+        self.assertEqual(facts["conditions"], "Dry")
+        self.assertEqual(facts["air_temp_min_c"], 24.0)
+        self.assertEqual(facts["interruptions"], ["Red flag", "Safety car"])
+
     def test_playback_sparse_leader_remains_valid_relative_anchor(self) -> None:
         markers = [
             PlaybackMarker(
@@ -688,6 +750,10 @@ class AnalysisWorkspaceTests(unittest.TestCase):
                 ["VER", "PER", "ALO"],
             )
             self.assertEqual(session.snapshot.query.drivers, ["VER", "PER", "ALO"])
+            self.assertEqual(session.snapshot.coverage["laps"], 6)
+            self.assertGreater(session.snapshot.coverage["telemetry"], 0)
+            self.assertIn("weather", session.snapshot.coverage)
+            self.assertIn("track_geometry", session.snapshot.coverage)
 
     def test_full_field_fixture_request_loads_twenty_drivers(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -710,6 +776,38 @@ class AnalysisWorkspaceTests(unittest.TestCase):
 
             self.assertEqual(len(analysis.sessions[0].drivers), 20)
             self.assertEqual(len(analysis.sessions[0].available_teams), 10)
+
+    def test_open_hydrates_legacy_snapshot_summaries(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "analysis"
+            service = AnalysisService(root)
+            analysis = service.add_session(
+                service.create("Legacy Coverage"),
+                session=SessionConfig(
+                    season=2023,
+                    event="Bahrain Grand Prix",
+                    session="Race",
+                ),
+                drivers=["*"],
+                data_cache=DataCacheConfig(
+                    fixture_path=Path("tests/fixtures/2023_bahrain_race_dataset.json")
+                ),
+            )
+            analysis_path = root / "analysis.json"
+            payload = json.loads(analysis_path.read_text(encoding="utf-8"))
+            payload["sessions"][0]["snapshot"].pop("coverage")
+            payload["sessions"][0]["snapshot"].pop("session_result")
+            payload["sessions"][0]["snapshot"].pop("session_facts")
+            analysis_path.write_text(json.dumps(payload), encoding="utf-8")
+
+            reopened = service.open()
+
+            self.assertEqual(reopened.sessions[0].snapshot.coverage["laps"], 6)
+            self.assertGreater(reopened.sessions[0].snapshot.coverage["telemetry"], 0)
+            self.assertEqual(reopened.sessions[0].snapshot.session_result["kind"], "race")
+            self.assertEqual(reopened.sessions[0].snapshot.session_result["status"], "unavailable")
+            self.assertEqual(reopened.sessions[0].snapshot.session_facts["round_number"], 1)
+            self.assertEqual(reopened.sessions[0].snapshot.session_facts["conditions"], "Dry")
 
     def test_workspace_generation_marks_invalid_data_ranges_failed(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -755,7 +853,11 @@ class AnalysisWorkspaceTests(unittest.TestCase):
         schema = recipe_parameter_schema("lap_time_delta")
         fields = {field.name: field for field in schema.fields}
 
-        self.assertEqual(fields["teams"].mode, "advanced")
+        self.assertEqual(fields["teams"].mode, "basic")
+        self.assertEqual(fields["teams"].group, "Drivers")
+        self.assertEqual(fields["drivers"].group, "Drivers")
+        self.assertEqual(fields["lap_range"].group, "Laps")
+        self.assertEqual(fields["title"].group, "Chart")
         self.assertEqual(fields["reference_driver"].visible_when, {"baseline_mode": "reference_driver"})
         self.assertEqual(fields["reference_driver"].required_when, {"baseline_mode": "reference_driver"})
         preset_names = {preset.display_name for preset in list_global_presets()}

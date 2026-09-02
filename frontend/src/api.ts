@@ -218,11 +218,12 @@ export function getAnalysisPlayback(payload: {
   max_points?: number;
   maximum_sample_gap_seconds?: number;
   maximum_timing_sample_age_seconds?: number;
-}) {
+}, signal?: AbortSignal) {
   return request<PlaybackPayload>("/api/analysis/playback", {
     method: "POST",
     headers: jsonHeaders,
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal
   });
 }
 

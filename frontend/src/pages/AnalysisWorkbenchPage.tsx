@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Activity, BarChart3, CalendarClock, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleDot, ClipboardCheck, Clock3, Download, Edit3, FilePlus2, Flag, FolderOpen, Gauge, GitCompareArrows, Image, Layers3, LineChart, ListOrdered, Loader2, Map as MapIcon, MapPin, Maximize2, Play, Plus, Repeat2, Search, Settings2, Split, RefreshCw, RotateCcw, RotateCw, Save, Timer, Trash2, TrendingUp, Users, XCircle, ZoomIn, ZoomOut } from "lucide-react";
+import { Activity, BarChart3, CalendarClock, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleDot, ClipboardCheck, Clock3, Download, Edit3, Ellipsis, FilePlus2, Flag, FolderOpen, Gauge, GitCompareArrows, Image, Layers3, LineChart, ListOrdered, Loader2, Map as MapIcon, MapPin, Maximize2, Pause, Play, Plus, Repeat2, Search, Settings2, Split, RefreshCw, RotateCcw, RotateCw, Save, Timer, Trash2, TrendingUp, Users, XCircle, ZoomIn, ZoomOut } from "lucide-react";
 import * as api from "../api";
 import type { AnalysisSession, AnalysisView, Artifact, ChartInstance, EventCatalogEvent, Observation, PackageView, ParameterDiagnostics, ParameterField, ParameterPreset, PlaybackMarker, PlaybackMode, PlaybackPayload, PublicationEditorial, PublicationPlan, ReportClaim, ReportEvidence, ReportPlan, ReportReviewEntry, ReviewStatus, TrackMapCorner, TrackMapPayload, TrackMapPoint } from "../types";
 import { driverPortraitUrl } from "../lib/driverPortraits";
 import { compactPath, cn } from "../lib/utils";
+import { PLAYBACK_SPEEDS, TIME_PLAYBACK_INTERVAL_MS, lapPlaybackDelayMs, nextLapCursor, nextTimeCursor, playbackAtEnd, playbackCanAdvance, restartPlaybackCursor } from "../lib/playbackClock.mjs";
 import type { SidebarRenderer } from "../components/AppShell";
 import { Button } from "../components/ui/Button";
 import { CheckboxField } from "../components/ui/CheckboxField";
@@ -53,6 +54,9 @@ type AnalysisPendingAction = "creating" | "opening" | "saving";
 type SessionPendingAction = "loading" | "removing";
 type PresetPendingAction = "saving" | "replacing" | "renaming" | "deleting";
 type ObservationPendingAction = "accepting" | "rejecting" | "saving" | "clearing";
+type SessionSnapshot = NonNullable<AnalysisSession["snapshot"]>;
+type SessionResult = NonNullable<SessionSnapshot["session_result"]>;
+type SessionResultRow = NonNullable<SessionResult["rows"]>[number];
 
 const noPresetValue = "__none__";
 const inspectorMinWidth = 300;
@@ -310,6 +314,11 @@ export function AnalysisWorkbenchPage({ notify, openArtifact, refreshHistory, se
     } finally {
       setSessionPending(session.session_id, null);
     }
+  }
+
+  function startChartForSession(sessionId: string) {
+    setChartDraft({ ...chartDraftSeed, sessionId });
+    setSelection({ kind: "new-chart" });
   }
 
   async function addChart() {
@@ -618,11 +627,32 @@ export function AnalysisWorkbenchPage({ notify, openArtifact, refreshHistory, se
 
       <div className="grid gap-4">
         {initialLoading && <LoadingBlock label="Loading Analysis" />}
-        {!initialLoading && selection.kind === "overview" && <Overview analysis={analysis} staleCharts={staleCharts.length} />}
+        {!initialLoading && selection.kind === "overview" && (
+          <Overview
+            analysis={analysis}
+            recipes={view?.recipes ?? []}
+            staleCharts={staleCharts.length}
+            selectSession={(id) => setSelection({ kind: "session", id })}
+            selectChart={(id) => setSelection({ kind: "chart", id })}
+            addSession={() => setSelection({ kind: "new-session" })}
+            addChart={() => setSelection({ kind: "new-chart" })}
+          />
+        )}
         {selection.kind === "new-session" && (
           <SessionDraftEditor draft={sessionDraft} setDraft={setSessionDraft} addSession={addSession} disabled={!analysis} pending={sessionDraftPending} />
         )}
-        {selectedSession && <SessionEditor session={selectedSession} loadSession={loadSession} removeSession={removeSession} pendingAction={pendingSessionActions[selectedSession.session_id] ?? null} />}
+        {selectedSession && (
+          <SessionEditor
+            session={selectedSession}
+            charts={analysis?.charts ?? []}
+            recipes={view?.recipes ?? []}
+            loadSession={loadSession}
+            removeSession={removeSession}
+            selectChart={(id) => setSelection({ kind: "chart", id })}
+            addChart={() => startChartForSession(selectedSession.session_id)}
+            pendingAction={pendingSessionActions[selectedSession.session_id] ?? null}
+          />
+        )}
         {selection.kind === "new-chart" && analysis && view && (
           <ChartDraftEditor
             draft={chartDraft}
@@ -707,7 +737,6 @@ function AnalysisHeader({
   onOpen: () => void;
   onSave: () => void;
 }) {
-  const path = analysis?.root_path ?? null;
   const pendingLabel =
     pendingAction === "creating" ? "Creating"
       : pendingAction === "opening" ? "Opening"
@@ -726,8 +755,8 @@ function AnalysisHeader({
             </span>
           )}
         </div>
-        <p className="min-w-0 truncate text-sm text-muted" title={path ?? undefined}>
-          {path ? compactPath(path) : "Create or open an analysis"}
+        <p className="min-w-0 truncate text-sm text-muted">
+          {analysis ? `${analysis.sessions.length} sessions · ${analysis.charts.length} charts` : "Create or open an analysis"}
         </p>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
@@ -924,20 +953,32 @@ function AnalysisSidebar({
   );
 }
 
-function Overview({ analysis, staleCharts }: { analysis: AnalysisView["analysis"] | null; staleCharts: number }) {
-  return (
-    <Panel title="Overview">
-      <dl className="grid gap-3 sm:grid-cols-4">
-        <Metric label="Sessions" value={analysis?.sessions.length ?? 0} />
-        <Metric label="Charts" value={analysis?.charts.length ?? 0} />
-        <Metric label="Generated" value={analysis?.charts.filter((chart) => chart.generation_state === "generated").length ?? 0} />
-        <Metric label="Stale" value={staleCharts} />
-      </dl>
-      {analysis?.exported_package_path && (
-        <div className="mt-4 rounded-md border border-line bg-slate-50 p-3 text-sm text-ink">{compactPath(analysis.exported_package_path)}</div>
-      )}
-    </Panel>
-  );
+function Overview({ analysis, recipes, staleCharts, selectSession, selectChart, addSession, addChart }: { analysis: AnalysisView["analysis"] | null; recipes: AnalysisView["recipes"]; staleCharts: number; selectSession: (id: string) => void; selectChart: (id: string) => void; addSession: () => void; addChart: () => void }) {
+  const sessions = analysis?.sessions ?? [];
+  const charts = analysis?.charts ?? [];
+  const eventMetadata = useSessionEventMetadata(sessions);
+  const generated = charts.filter((chart) => chart.generation_state === "generated").length;
+  return <div className="grid gap-4">
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+        <span><strong className="font-semibold text-ink">{sessions.length}</strong> sessions</span>
+        <span><strong className="font-semibold text-ink">{charts.length}</strong> charts</span>
+        <span><strong className="font-semibold text-ink">{generated}</strong> generated</span>
+        {staleCharts > 0 && <span className="font-semibold text-amber-700">{staleCharts} stale</span>}
+      </div>
+      {analysis?.updated_at && <span className="text-xs text-muted">Saved {formatCompactDateTime(analysis.updated_at)}</span>}
+    </section>
+
+    <OverviewSection title="Sessions" count={sessions.length} action={<Button icon={<Plus className="h-4 w-4" />} onClick={addSession}>Add session</Button>}>
+      {sessions.length > 0 ? <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{sessions.map((session) => <SessionSummaryCard key={session.session_id} session={session} event={eventMetadata[sessionEventKey(session)]} onClick={() => selectSession(session.session_id)} />)}</div> : <EmptyOverviewCard icon={<CalendarDays className="h-6 w-6" />} label="No sessions" action="Add a session to begin" onClick={addSession} />}
+    </OverviewSection>
+
+    <OverviewSection title="Charts" count={charts.length} action={<Button icon={<Plus className="h-4 w-4" />} onClick={addChart} disabled={sessions.length === 0}>Add chart</Button>}>
+      {charts.length > 0 ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{charts.map((chart) => <AnalysisChartCard key={chart.chart_instance_id} chart={chart} recipe={recipes.find((recipe) => recipe.recipe_id === chart.recipe_id)} session={sessions.find((session) => chart.target_session_ids.includes(session.session_id))} onClick={() => selectChart(chart.chart_instance_id)} />)}</div> : <EmptyOverviewCard icon={<LineChart className="h-6 w-6" />} label="No charts" action={sessions.length > 0 ? "Add the first chart" : "Add a session first"} onClick={sessions.length > 0 ? addChart : addSession} />}
+    </OverviewSection>
+
+    {analysis && <details className="rounded-lg border border-line bg-panel px-4 py-3"><summary className="cursor-pointer text-sm font-semibold text-ink">Analysis details</summary><dl className="mt-3 grid gap-3 sm:grid-cols-2"><Metric label="Analysis directory" value={compactPath(analysis.root_path)} /><Metric label="Export package" value={analysis.exported_package_path ? compactPath(analysis.exported_package_path) : "Not exported"} /></dl></details>}
+  </div>;
 }
 
 function SessionDraftEditor({ draft, setDraft, addSession, disabled, pending }: { draft: typeof defaultSession; setDraft: (draft: typeof defaultSession) => void; addSession: () => void; disabled: boolean; pending: boolean }) {
@@ -1057,32 +1098,71 @@ function SessionDraftEditor({ draft, setDraft, addSession, disabled, pending }: 
   );
 }
 
-function SessionEditor({ session, loadSession, removeSession, pendingAction }: { session: AnalysisSession; loadSession: (session: AnalysisSession) => void; removeSession: (session: AnalysisSession) => void; pendingAction: SessionPendingAction | null }) {
+function SessionEditor({ session, charts, recipes, loadSession, removeSession, selectChart, addChart, pendingAction }: { session: AnalysisSession; charts: ChartInstance[]; recipes: AnalysisView["recipes"]; loadSession: (session: AnalysisSession) => void; removeSession: (session: AnalysisSession) => void; selectChart: (id: string) => void; addChart: () => void; pendingAction: SessionPendingAction | null }) {
   const loading = pendingAction === "loading";
   const removing = pendingAction === "removing";
-  return (
-    <Panel
-      title={session.name}
-      actions={
-        <>
+  const eventMetadata = useSessionEventMetadata([session])[sessionEventKey(session)];
+  const eventSession = eventMetadata?.sessions.map((item) => typeof item === "string" ? { name: item, starts_at: null } : item).find((item) => item.name.toLowerCase() === session.session.session.toLowerCase());
+  const dependentCharts = charts.filter((chart) => chart.target_session_ids.includes(session.session_id));
+  const groups = groupedDriverOptions(session.drivers, session.driver_details, "");
+  const coverage = session.snapshot?.coverage ?? {};
+  const facts = session.snapshot?.session_facts ?? {};
+  const result = session.snapshot?.session_result;
+  const roundNumber = facts.round_number ?? eventMetadata?.round_number;
+  const location = eventMetadata ? eventLocation(eventMetadata) : null;
+  return <div className="grid gap-4">
+    <Panel>
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <CountryFlag code={eventMetadata?.country_code ?? countryCode(eventMetadata?.country)} country={eventMetadata?.country} large />
+          <SessionIcon session={session.session.session} />
+          <div className="grid min-w-0 gap-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-brand">{roundNumber ? `Round ${roundNumber} · ` : ""}{session.session.season} season</span>
+            <h2 className="truncate text-xl font-semibold text-ink">{session.session.event}</h2>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted"><strong className="font-semibold text-ink">{session.session.session}</strong>{eventSession?.starts_at && <span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{formatSessionStart(eventSession.starts_at)}</span>}</span>
+            {location && <span className="flex items-center gap-1 text-sm text-muted"><MapPin className="h-3.5 w-3.5" />{location}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
           <StatusBadge value={session.load_state} />
-          <Button icon={<RefreshCw className="h-4 w-4" />} onClick={() => loadSession(session)} loading={loading} disabled={removing}>Load</Button>
-          <Button variant="destructive" icon={<Trash2 className="h-4 w-4" />} onClick={() => removeSession(session)} loading={removing} disabled={loading}>Remove</Button>
-        </>
-      }
-    >
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <Metric label="Season" value={session.session.season} />
-        <Metric label="Event" value={session.session.event} />
-        <Metric label="Session" value={session.session.session} />
-        <Metric label="Drivers" value={session.drivers.join(", ")} />
-        <Metric label="Snapshot" value={session.snapshot?.snapshot_id ?? "None"} />
-        <Metric label="Hash" value={session.snapshot?.dataset_hash.slice(0, 12) ?? "None"} />
-      </dl>
-      {loading && <div className="mt-4"><LoadingProgress label="Loading session" detail="Retrieving session data and building a reusable snapshot" /></div>}
-      {session.errors.length > 0 && <ErrorList errors={session.errors} />}
+          <Button variant="primary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => loadSession(session)} loading={loading} disabled={removing}>{session.load_state === "loaded" ? "Reload" : "Load"}</Button>
+          <details className="relative"><summary className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-md border border-line bg-panel text-ink hover:bg-slate-100" aria-label="Session actions"><Ellipsis className="h-4 w-4" /></summary><div className="absolute right-0 z-20 mt-2 w-44 rounded-md border border-line bg-panel p-1 shadow-lg"><button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm font-medium text-danger hover:bg-red-50 disabled:opacity-50" onClick={() => removeSession(session)} disabled={loading || removing}><Trash2 className="h-4 w-4" />{removing ? "Removing" : "Remove session"}</button></div></details>
+        </div>
+      </header>
+      {loading && <div className="mt-4"><LoadingProgress label="Loading session" detail="Retrieving timing, telemetry and driver data" /></div>}
+      {session.errors.length > 0 && <div className="mt-4"><ErrorList errors={session.errors} /></div>}
     </Panel>
-  );
+
+    <Panel title="Data" actions={<span className="text-xs text-muted">{session.snapshot ? formatCompactDateTime(session.snapshot.created_at) : "Not loaded"}</span>}>
+      <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        <CoverageItem label="Laps" value={coverage.laps} />
+        <CoverageItem label="Timing" value={coverage.timing} />
+        <CoverageItem label="Telemetry" value={coverage.telemetry} />
+        <CoverageItem label="Weather" value={coverage.weather} />
+        <CoverageItem label="Track map" value={coverage.track_geometry} />
+      </div>
+      {session.snapshot && <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 xl:grid-cols-5">
+        <SessionFact label="Circuit" value={facts.track_length_km ? `${facts.track_length_km.toFixed(2)} km${facts.corner_count ? ` · ${facts.corner_count} corners` : ""}` : facts.corner_count ? `${facts.corner_count} corners` : "—"} />
+        <SessionFact label="Conditions" value={facts.conditions ?? "Unknown"} />
+        <SessionFact label="Air" value={formatTemperatureRange(facts.air_temp_min_c, facts.air_temp_max_c)} />
+        <SessionFact label="Track" value={formatTemperatureRange(facts.track_temp_min_c, facts.track_temp_max_c)} />
+        <SessionFact label="Interruptions" value={facts.interruptions?.length ? facts.interruptions.join(" · ") : "None recorded"} />
+      </div>}
+    </Panel>
+
+    <SessionResultPanel result={result} details={session.driver_details} season={session.session.season} />
+
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.85fr)] xl:items-start">
+      <Panel title="Drivers" actions={<span className="text-xs text-muted">{session.drivers.length} drivers · {groups.length} teams</span>}>
+        {groups.length > 0 ? <div className="grid gap-5">{groups.map((group) => <StaticDriverTeamGroup key={group.team} group={group} details={session.driver_details} season={session.session.season} />)}</div> : <p className="text-sm text-muted">Driver roster becomes available after loading.</p>}
+      </Panel>
+      <Panel title="Charts" actions={<Button icon={<Plus className="h-4 w-4" />} onClick={addChart} disabled={session.load_state !== "loaded"}>Add chart</Button>}>
+        {dependentCharts.length > 0 ? <div className="grid gap-3">{dependentCharts.map((chart) => <AnalysisChartCard key={chart.chart_instance_id} chart={chart} recipe={recipes.find((recipe) => recipe.recipe_id === chart.recipe_id)} session={session} compact onClick={() => selectChart(chart.chart_instance_id)} />)}</div> : <EmptyOverviewCard icon={<LineChart className="h-6 w-6" />} label="No charts use this session" action="Add a chart" onClick={addChart} disabled={session.load_state !== "loaded"} />}
+      </Panel>
+    </div>
+
+    <details className="rounded-lg border border-line bg-panel px-4 py-3"><summary className="cursor-pointer text-sm font-semibold text-ink">Technical details</summary><dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Metric label="Source" value={session.snapshot?.source_type === "fixture" ? "Local dataset" : "FastF1"} /><Metric label="Cache mode" value={session.snapshot?.cache_mode ?? session.data_cache.mode} /><Metric label="Cache directory" value={compactPath(session.data_cache.directory)} /><Metric label="Snapshot" value={session.snapshot?.snapshot_id ?? "None"} /><Metric label="Dataset hash" value={session.snapshot?.dataset_hash.slice(0, 12) ?? "None"} /><Metric label="Dataset" value={session.snapshot?.dataset_path ? compactPath(session.snapshot.dataset_path) : "None"} /></dl></details>
+  </div>;
 }
 
 function ChartDraftEditor({
@@ -1109,7 +1189,7 @@ function ChartDraftEditor({
   const sessionDrivers = selectedSession?.drivers ?? [];
   const sessionDriverDetails = selectedSession?.driver_details ?? [];
   const sessionTeams = selectedSession?.available_teams ?? [];
-  const [mode, setMode] = useState<"basic" | "advanced">("basic");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<ParameterDiagnostics | null>(null);
   const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
   const [presetFilter, setPresetFilter] = useState("");
@@ -1119,7 +1199,7 @@ function ChartDraftEditor({
   const [trackMap, setTrackMap] = useState<TrackMapPayload | null>(null);
   const [trackMapLoading, setTrackMapLoading] = useState(false);
   const [trackMapError, setTrackMapError] = useState<string | null>(null);
-  const fields = visibleSchemaFields(schemaFields, draft.parameters, mode);
+  const fields = visibleSchemaFields(schemaFields, draft.parameters, advancedOpen ? "advanced" : "basic").filter((field) => field.name !== "title");
   const filteredPresets = filterPresets(presets, presetFilter);
   const compatibleRecipes = recipes.filter((recipe) => recipe.availability_status === "available" && recipeSupportsSession(recipe.supported_session_types, selectedSession?.session.session));
   const visibleRecipes = compatibleRecipes.filter((recipe) => `${recipe.display_name} ${recipe.description ?? ""} ${recipe.source_label}`.toLowerCase().includes(templateFilter.toLowerCase()));
@@ -1210,11 +1290,7 @@ function ChartDraftEditor({
       </section>
       {selectedRecipe && <>
       {presets.length > 0 && <section className="grid gap-3"><StepHeading number="3" title="Start from a preset" optional /><PresetPicker presets={filteredPresets} selectedPresetId={draft.presetId} filter={presetFilter} setFilter={setPresetFilter} onSelect={(presetId) => { const preset = presets.find((item) => item.preset_id === presetId); setDraft({ ...draft, presetId, parameters: preset?.parameters ?? defaultParameters(selectedRecipe.parameter_schema.fields), title: String(preset?.parameters.title ?? selectedRecipe.display_name) }); }} /></section>}
-      <section className="grid gap-3"><StepHeading number={presets.length > 0 ? "4" : "3"} title="Configure" />
-      <div className="flex flex-wrap gap-2">
-        <Button variant={mode === "basic" ? "primary" : "secondary"} onClick={() => setMode("basic")}>Basic</Button>
-        <Button variant={mode === "advanced" ? "primary" : "secondary"} onClick={() => setMode("advanced")}>Advanced</Button>
-      </div>
+      <section className="grid gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><StepHeading number={presets.length > 0 ? "4" : "3"} title="Configure" /><Button variant="ghost" icon={<Settings2 className="h-4 w-4" />} onClick={() => setAdvancedOpen((current) => !current)}>{advancedOpen ? "Hide advanced settings" : "Advanced settings"}</Button></div>
       {(diagnosticsLoading || diagnostics) && (
         <div className="mt-4 grid gap-2 rounded-md border border-line p-3">
           <div className="flex flex-wrap gap-2">
@@ -1260,14 +1336,14 @@ function ChartDraftEditor({
         />
       </div>
       </section>
-      <section className="grid gap-3"><StepHeading number={presets.length > 0 ? "5" : "4"} title="Name and add" /><Field label="Chart name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} description="Prefilled from the chart title; change it if this analysis needs a clearer label." /></section>
+      <section className="grid gap-3"><StepHeading number={presets.length > 0 ? "5" : "4"} title="Name and add" /><Field label="Chart title" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value, title: event.target.value, parameters: parametersWithFieldValue(draft.parameters, "title", event.target.value) })} /></section>
       </>}
       {pending && <LoadingProgress label="Adding chart" detail="Validating parameters and preparing the chart" />}
       <div className="sticky bottom-0 flex justify-end border-t border-line bg-panel pt-4"><Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={addChart} disabled={!canAdd} loading={pending}>Add chart</Button></div>
       </div>
-      <Dialog open={templatePickerOpen} onOpenChange={setTemplatePickerOpen} title="Choose a chart template" description={selectedSession ? `Compatible with ${selectedSession.name}` : "Choose a session first"} className="grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden">
+      <Dialog open={templatePickerOpen} onOpenChange={setTemplatePickerOpen} title="Choose a chart template" description={selectedSession ? `Compatible with ${selectedSession.name}` : "Choose a session first"} className="w-[min(1100px,calc(100vw-48px))] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden">
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><input className="w-full rounded-md border border-line bg-panel py-2 pl-9 pr-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-teal-100" value={templateFilter} onChange={(event) => setTemplateFilter(event.target.value)} placeholder="Search templates" /></div>
-        <div className="grid min-h-0 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">{visibleRecipes.map((recipe) => <button key={recipe.recipe_id} type="button" className="grid min-h-48 grid-rows-[7rem_auto] overflow-hidden rounded-lg border border-line bg-panel text-left transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-md" onClick={() => chooseRecipe(recipe.recipe_id)}><TemplateVisual recipe={recipe} large /><span className="grid content-start gap-1 p-3"><span className="font-semibold text-ink">{recipe.display_name}</span><span className="line-clamp-2 text-sm text-muted">{recipe.description ?? `Built from ${recipe.required_dataset_fields.join(", ")}`}</span><span className="mt-1 text-xs font-medium text-brand">{recipe.source_label}</span></span></button>)}{visibleRecipes.length === 0 && <div className="col-span-full rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">No compatible templates found.</div>}</div>
+        <div className="flex min-h-0 flex-wrap content-start items-start gap-3 overflow-y-auto pr-1">{visibleRecipes.map((recipe) => <button key={recipe.recipe_id} type="button" className="flex w-full flex-none flex-col self-start overflow-hidden rounded-lg border border-line bg-panel text-left transition-colors hover:border-brand/60 hover:bg-slate-50 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-100 sm:w-[calc(50%-0.375rem)]" onClick={() => chooseRecipe(recipe.recipe_id)}><TemplateVisual recipe={recipe} large /><span className="grid content-start gap-1 p-3"><span className="font-semibold text-ink">{recipe.display_name}</span><span className="text-sm text-muted">{recipe.description ?? `Built from ${recipe.required_dataset_fields.join(", ")}`}</span><span className="mt-1 text-xs font-medium text-brand">{recipe.source_label}</span></span></button>)}{visibleRecipes.length === 0 && <div className="w-full rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">No compatible templates found.</div>}</div>
       </Dialog>
       <TrackSegmentDialog
         open={trackSelectorOpen}
@@ -1331,7 +1407,7 @@ function ChartEditor({
 }) {
   const [parameters, setParameters] = useState<Record<string, unknown>>(chart.parameters);
   const [selectedPresetId, setSelectedPresetId] = useState(chart.preset_id ?? noPresetValue);
-  const [mode, setMode] = useState<"basic" | "advanced">("basic");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<ParameterDiagnostics | null>(null);
   const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(true);
@@ -1349,7 +1425,7 @@ function ChartEditor({
   const sessionDriverDetails = targetSession?.driver_details ?? [];
   const sessionTeams = targetSession?.available_teams ?? [];
   const drivers = sessionDrivers.length > 0 ? sessionDrivers : Array.isArray(parameters.drivers) ? parameters.drivers.map(String) : [];
-  const fields = visibleSchemaFields(schemaFields, parameters, mode);
+  const fields = visibleSchemaFields(schemaFields, parameters, advancedOpen ? "advanced" : "basic");
   const dirty = !sameJson(parameters, chart.parameters) || selectedPresetId !== (chart.preset_id ?? noPresetValue);
   const hasInvalidDiagnostics = diagnostics?.status === "invalid";
   const saving = pendingAction === "saving";
@@ -1482,7 +1558,6 @@ function ChartEditor({
               onClick={() => setOptionsOpen((current) => !current)}
             />
           </div>
-          {generating && <LoadingProgress label="Generating chart" detail="Resolving data, rendering the figure and saving evidence" />}
           {artifact && generating ? (
             <button type="button" className="relative flex min-h-0 items-center justify-center overflow-hidden rounded-md border border-line bg-slate-50 max-xl:aspect-video xl:h-full" onClick={() => openArtifact(artifact, "/api/analysis/assets")}>
               <img src={`/api/analysis/assets/${artifact.image_path}`} alt={artifact.artifact_id} className="max-h-full max-w-full object-contain opacity-40 max-xl:h-auto max-xl:w-full" />
@@ -1528,8 +1603,7 @@ function ChartEditor({
             </div>
             <div className="grid content-start gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
               <div className="flex flex-wrap gap-2">
-                <Button variant={mode === "basic" ? "primary" : "secondary"} onClick={() => setMode("basic")}>Basic</Button>
-                <Button variant={mode === "advanced" ? "primary" : "secondary"} onClick={() => setMode("advanced")}>Advanced</Button>
+                <Button variant="ghost" icon={<Settings2 className="h-4 w-4" />} onClick={() => setAdvancedOpen((current) => !current)}>{advancedOpen ? "Hide advanced settings" : "Advanced settings"}</Button>
                 <Button icon={<RotateCcw className="h-4 w-4" />} onClick={resetChart} disabled={pending}>Reset chart</Button>
                 <Button icon={<RotateCcw className="h-4 w-4" />} onClick={restorePreset} disabled={!selectedPreset || pending}>Restore preset</Button>
                 <Button icon={<XCircle className="h-4 w-4" />} onClick={clearOverrides} disabled={pending}>Clear overrides</Button>
@@ -1569,7 +1643,7 @@ function ChartEditor({
                 ) : null}
                 setParameter={(field, value) => setParameters((current) => parametersWithFieldValue(current, field.name, value))}
               />
-              {mode === "advanced" && (
+              {advancedOpen && (
                 <div className="flex flex-wrap gap-2">
                   <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => resetSection("selection")} disabled={pending}>Reset selection</Button>
                   <Button icon={<RotateCcw className="h-4 w-4" />} onClick={() => resetSection("filters")} disabled={pending}>Reset filters</Button>
@@ -1939,6 +2013,9 @@ function PlaybackExplorer({
   const [payload, setPayload] = useState<PlaybackPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const playbackClockRef = useRef<number | null>(null);
   const debug = playbackDebugEnabled();
   const frame = payload?.frames[0] ?? null;
   const lapBounds = payload ? playbackLapBounds(payload) : null;
@@ -1962,13 +2039,16 @@ function PlaybackExplorer({
     setCursorTime(null);
     setTimelineSpanSeconds(null);
     setSelectedDrivers([]);
+    setPlaying(false);
+    playbackClockRef.current = null;
   }, [sessionId]);
 
   useEffect(() => {
     if (!sessionId) return;
     let cancelled = false;
+    const controller = new AbortController();
+    setLoading(true);
     const timer = window.setTimeout(() => {
-      setLoading(true);
       setError(null);
       api
         .getAnalysisPlayback({
@@ -1980,7 +2060,7 @@ function PlaybackExplorer({
           max_points: 500,
           maximum_sample_gap_seconds: 5,
           maximum_timing_sample_age_seconds: 10
-        })
+        }, controller.signal)
         .then((nextPayload) => {
           if (cancelled) return;
           setPayload(nextPayload);
@@ -2001,9 +2081,10 @@ function PlaybackExplorer({
           }
         })
         .catch((requestError) => {
-          if (cancelled) return;
+          if (cancelled || (requestError instanceof DOMException && requestError.name === "AbortError")) return;
           setPayload(null);
           setError(message(requestError));
+          setPlaying(false);
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -2012,8 +2093,72 @@ function PlaybackExplorer({
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [sessionId, mode, cursorLap, cursorTime]);
+
+  useEffect(() => {
+    if (!playing || payload?.status !== "available") return;
+    if (mode === "lap") {
+      const atEnd = playbackAtEnd(lapCursor, lapMaximum);
+      if (atEnd) {
+        setPlaying(false);
+        return;
+      }
+      if (!playbackCanAdvance(playing, loading, payload.status, atEnd)) return;
+      const timer = window.setTimeout(() => {
+        setCursorLap((current) => nextLapCursor(current ?? lapCursor, lapMinimum, lapMaximum));
+      }, lapPlaybackDelayMs(playbackSpeed));
+      return () => window.clearTimeout(timer);
+    }
+    if (!timeBounds) return;
+    const atEnd = playbackAtEnd(timeCursor, timeBounds.maximum);
+    if (atEnd) {
+      setPlaying(false);
+      return;
+    }
+    if (!playbackCanAdvance(playing, loading, payload.status, atEnd)) return;
+    const timer = window.setTimeout(() => {
+      const now = performance.now();
+      const previous = playbackClockRef.current ?? now;
+      playbackClockRef.current = now;
+      setCursorTime((current) => nextTimeCursor(
+        current ?? timeCursor,
+        timeBounds.minimum,
+        timeBounds.maximum,
+        now - previous,
+        playbackSpeed
+      ));
+    }, TIME_PLAYBACK_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [playing, loading, mode, playbackSpeed, payload?.status, lapCursor, lapMinimum, lapMaximum, timeCursor, timeBounds]);
+
+  function changePlaybackMode(nextMode: PlaybackMode) {
+    setPlaying(false);
+    playbackClockRef.current = null;
+    setMode(nextMode);
+  }
+
+  function togglePlayback() {
+    if (playing) {
+      setPlaying(false);
+      playbackClockRef.current = null;
+      return;
+    }
+    if (mode === "lap" && playbackAtEnd(lapCursor, lapMaximum)) {
+      setCursorLap(restartPlaybackCursor(lapCursor, lapMinimum, lapMaximum));
+    }
+    if (mode === "time" && timeBounds && playbackAtEnd(timeCursor, timeBounds.maximum)) {
+      setCursorTime(restartPlaybackCursor(timeCursor, timeBounds.minimum, timeBounds.maximum));
+    }
+    playbackClockRef.current = performance.now();
+    setPlaying(true);
+  }
+
+  function changePlaybackSpeed(value: number) {
+    setPlaybackSpeed(value);
+    playbackClockRef.current = playing ? performance.now() : null;
+  }
 
   function zoomTimeline(factor: number) {
     if (!timeBounds) return;
@@ -2043,7 +2188,7 @@ function PlaybackExplorer({
     <Panel
       title="Race Playback"
       actions={
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {frame && (
             <div
               className="inline-flex w-fit items-center rounded-full border border-line bg-slate-50 px-3 py-1 text-xs font-semibold tabular-nums text-ink"
@@ -2052,6 +2197,30 @@ function PlaybackExplorer({
               Lap {frame.cursor.leader_lap_number ?? frame.lap_number ?? "—"} · {formatSessionTime(frame.session_time_seconds)} · {markers.filter((marker) => marker.status !== "missing").length} cars
             </div>
           )}
+          <Button
+            variant={playing ? "secondary" : "primary"}
+            className="min-h-8 px-2.5"
+            icon={playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            onClick={togglePlayback}
+            disabled={!frame || loading || payload?.status !== "available"}
+            aria-label={playing ? "Pause playback" : "Play playback"}
+            data-testid="playback-toggle"
+          >
+            {playing ? "Pause" : "Play"}
+          </Button>
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+            <span>Speed</span>
+            <select
+              className="h-8 rounded-md border border-line bg-panel px-2 text-sm font-semibold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-blue-100"
+              value={playbackSpeed}
+              onChange={(event) => changePlaybackSpeed(Number(event.target.value))}
+              disabled={loading}
+              aria-label="Playback speed"
+              data-testid="playback-speed"
+            >
+              {PLAYBACK_SPEEDS.map((speed) => <option key={speed} value={speed}>{speed}×</option>)}
+            </select>
+          </label>
           <SelectField
             label="Session"
             className="flex min-w-[240px] items-center gap-2"
@@ -2094,7 +2263,7 @@ function PlaybackExplorer({
                   timeValue={timeCursor}
                   loading={loading}
                   timeAvailable={payload !== null && timeAvailability?.available === true}
-                  onModeChange={setMode}
+                  onModeChange={changePlaybackMode}
                   onLapChange={(value) => setCursorLap(Math.round(value))}
                   onTimeChange={setCursorTime}
                   onZoomIn={() => zoomTimeline(0.5)}
@@ -3897,6 +4066,28 @@ function ParameterControl({
   if (field.field_type === "checkbox") {
     return <CheckboxField label={label} checked={Boolean(value ?? field.default)} disabled={state.disabled} description={feedback} onCheckedChange={setValue} />;
   }
+  if (field.name === "driver_selection_mode") {
+    const selectedMode = String(value ?? field.default ?? "all_session");
+    const choices = [
+      { value: "all_session", label: "All drivers", icon: Users },
+      { value: "selected", label: "Choose drivers", icon: CheckCircle2 },
+      { value: "top_n", label: "Top finishers", icon: ListOrdered },
+      { value: "teams", label: "Choose teams", icon: Flag }
+    ];
+    return (
+      <div className="grid gap-2 md:col-span-2">
+        <div className="text-sm font-medium text-ink">{label}</div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {choices.map((choice) => {
+            const Icon = choice.icon;
+            const active = selectedMode === choice.value;
+            return <button key={choice.value} type="button" disabled={state.disabled} aria-pressed={active} className={cn("flex min-h-14 items-center gap-3 rounded-lg border px-3 text-left transition", active ? "border-brand bg-teal-50 text-brand ring-1 ring-brand/20" : "border-line bg-panel text-ink hover:border-brand/60")} onClick={() => setValue(choice.value)}><span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", active ? "bg-brand text-white" : "bg-slate-100 text-muted")}><Icon className="h-4 w-4" /></span><span className="font-semibold">{choice.label}</span></button>;
+          })}
+        </div>
+        {feedback && <div className={cn("text-xs font-medium", state.error ? "text-danger" : "text-amber-700")}>{feedback}</div>}
+      </div>
+    );
+  }
   if (field.field_type === "select" && field.options.length > 0) {
     return <SelectField label={label} value={String(value ?? field.default ?? field.options[0])} disabled={state.disabled} error={state.error} description={state.warning} onValueChange={setValue} options={field.options.map((option) => ({ value: option, label: option }))} />;
   }
@@ -3924,12 +4115,9 @@ function ParameterControl({
     );
   }
   if (field.field_type === "driver_selector") {
+    const driverGroups = groupedDriverOptions(drivers, driverDetails, driverFilter);
     if (["reference_driver", "focal_driver", "rival_driver"].includes(field.name)) {
       const selectedDriver = String(value ?? "");
-      const visibleDrivers = drivers.filter((driver) => {
-        const detail = driverDetails.find((item) => item.abbreviation === driver);
-        return `${driver} ${detail?.full_name ?? ""} ${detail?.team_name ?? ""}`.toLowerCase().includes(driverFilter.toLowerCase());
-      });
       return (
         <div className="grid gap-2">
           <div className="text-sm font-medium text-ink">{label}</div>
@@ -3939,9 +4127,9 @@ function ParameterControl({
           </button>
           <Dialog open={driverPickerOpen} onOpenChange={setDriverPickerOpen} title="Choose a driver" description={selectedDriver ? `Selected: ${selectedDriver}` : "No driver selected"} className="grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden">
             <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><input className="w-full rounded-md border border-line bg-panel py-2 pl-9 pr-3 text-sm outline-none focus:border-brand" value={driverFilter} onChange={(event) => setDriverFilter(event.target.value)} placeholder="Search drivers" /></div>
-            <div className="grid min-h-0 gap-2 overflow-y-auto sm:grid-cols-2">
+            <div className="grid min-h-0 content-start gap-4 overflow-y-auto pr-1">
               <button type="button" className={cn("rounded-lg border p-3 text-left", !selectedDriver ? "border-brand bg-teal-50" : "border-line")} onClick={() => { setValue(null); setDriverPickerOpen(false); }}>None</button>
-              {visibleDrivers.map((driver) => <button key={driver} type="button" className={cn("rounded-lg border p-3 text-left transition hover:border-brand", selectedDriver === driver ? "border-brand bg-teal-50" : "border-line")} onClick={() => { setValue(driver); setDriverPickerOpen(false); }}><DriverIdentity driver={driver} details={driverDetails} season={season} /></button>)}
+              {driverGroups.map((group) => <DriverTeamGroup key={group.team} group={group} details={driverDetails} season={season} selected={selectedDriver ? [selectedDriver] : []} onToggle={(driver) => { setValue(driver); setDriverPickerOpen(false); }} />)}
             </div>
           </Dialog>
           {feedback && <div className={cn("text-xs font-medium", state.error ? "text-danger" : "text-amber-700")}>{feedback}</div>}
@@ -3949,16 +4137,21 @@ function ParameterControl({
       );
     }
     const selected = Array.isArray(value) ? value.map(String) : [];
-    const options = field.name === "teams" ? teams : drivers;
-    const visibleDrivers = options.filter((driver) => driver.toLowerCase().includes(driverFilter.toLowerCase()));
-    const itemLabel = field.name === "teams" ? "team" : "driver";
+    const isTeamSelector = field.name === "teams";
+    const options = isTeamSelector ? teams : drivers;
+    const normalizedFilter = driverFilter.trim().toLowerCase();
+    const visibleTeams = teams.filter((team) => {
+      const members = driverDetails.filter((detail) => detail.team_name === team);
+      return `${team} ${members.map((member) => `${member.full_name ?? ""} ${member.abbreviation}`).join(" ")}`.toLowerCase().includes(normalizedFilter);
+    });
+    const itemLabel = isTeamSelector ? "team" : "driver";
     return (
       <div className="grid gap-2">
         <div className="text-sm font-medium text-ink">{label}</div>
         <button type="button" disabled={state.disabled} className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-line bg-panel px-3 text-left text-sm transition hover:border-brand disabled:bg-slate-50" onClick={() => setDriverPickerOpen(true)}><span className="min-w-0 truncate text-ink">{selected.length === options.length ? `All ${options.length} ${itemLabel}s` : selected.length === 0 ? `Choose ${itemLabel}s` : selected.length <= 3 ? selected.join(", ") : `${selected.slice(0, 2).join(", ")} and ${selected.length - 2} more`}</span><span className="shrink-0 font-medium text-brand">Change</span></button>
         <Dialog open={driverPickerOpen} onOpenChange={setDriverPickerOpen} title={`Choose ${itemLabel}s`} description={`${selected.length} of ${options.length} selected`} className="grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden">
           <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" /><input className="w-full rounded-md border border-line bg-panel py-2 pl-9 pr-3 text-sm outline-none focus:border-brand" value={driverFilter} onChange={(event) => setDriverFilter(event.target.value)} placeholder={`Search ${itemLabel}s`} /></div>
-          <div className="grid min-h-0 gap-2 overflow-y-auto sm:grid-cols-2">{visibleDrivers.map((driver) => <label key={driver} className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 transition hover:border-brand"><input type="checkbox" checked={selected.includes(driver)} onChange={(event) => setValue(event.target.checked ? [...selected.filter((item) => item !== driver), driver] : selected.filter((item) => item !== driver))} /><DriverIdentity driver={driver} details={field.name === "teams" ? [] : driverDetails} season={season} /></label>)}</div>
+          {isTeamSelector ? <div className="grid min-h-0 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{visibleTeams.map((team) => <label key={team} className={cn("relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-lg border p-3 transition hover:border-brand", selected.includes(team) ? "border-brand bg-teal-50 ring-1 ring-brand/20" : "border-line bg-panel")}><span className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: teamIdentityColor(team, driverDetails) }} /><input type="checkbox" checked={selected.includes(team)} onChange={(event) => setValue(event.target.checked ? [...selected.filter((item) => item !== team), team] : selected.filter((item) => item !== team))} /><TeamIdentity team={team} details={driverDetails} season={season} /></label>)}</div> : <div className="grid min-h-0 content-start gap-4 overflow-y-auto pr-1">{driverGroups.map((group) => <DriverTeamGroup key={group.team} group={group} details={driverDetails} season={season} selected={selected} onToggle={(driver) => setValue(selected.includes(driver) ? selected.filter((item) => item !== driver) : [...selected, driver])} />)}</div>}
           <div className="flex items-center justify-between border-t border-line pt-3"><div className="flex gap-3"><button className="text-sm font-medium text-brand" type="button" onClick={() => setValue(options)}>Select all</button><button className="text-sm font-medium text-brand" type="button" onClick={() => setValue([])}>Clear</button></div><Button variant="primary" onClick={() => setDriverPickerOpen(false)}>Done</Button></div>
         </Dialog>
         {feedback && <div className={cn("text-xs font-medium", state.error ? "text-danger" : "text-amber-700")}>{feedback}</div>}
@@ -4259,6 +4452,132 @@ function SessionIcon({ session }: { session: string }) {
   return <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", race ? "bg-rose-100 text-rose-700" : qualifying ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700")}>{race ? <Flag className="h-4 w-4" /> : qualifying ? <Gauge className="h-4 w-4" /> : <BarChart3 className="h-4 w-4" />}</span>;
 }
 
+function sessionEventKey(session: AnalysisSession) {
+  return `${session.session.season}:${session.session.event.trim().toLowerCase()}`;
+}
+
+function useSessionEventMetadata(sessions: AnalysisSession[]) {
+  const [events, setEvents] = useState<Record<string, EventCatalogEvent>>({});
+  const seasonsKey = [...new Set(sessions.map((session) => session.session.season))].sort().join(",");
+  useEffect(() => {
+    let active = true;
+    const seasons = seasonsKey.split(",").filter(Boolean).map(Number);
+    if (seasons.length === 0) {
+      setEvents({});
+      return () => { active = false; };
+    }
+    Promise.all(seasons.map((season) => api.getAnalysisEvents(season).catch(() => [])))
+      .then((payloads) => {
+        if (!active) return;
+        const values: Record<string, EventCatalogEvent> = {};
+        for (const event of payloads.flatMap((payload) => payload.flatMap((schedule) => schedule.events.map((event) => ({ ...event, season: event.season ?? schedule.season }))))) {
+          for (const name of [event.event_name, event.event].filter((value): value is string => Boolean(value))) {
+            values[`${event.season}:${name.trim().toLowerCase()}`] = event;
+          }
+        }
+        setEvents(values);
+      });
+    return () => { active = false; };
+  }, [seasonsKey]);
+  return events;
+}
+
+function formatCompactDateTime(value?: string | null) {
+  if (!value) return "Unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function OverviewSection({ title, count, action, children }: { title: string; count: number; action: ReactNode; children: ReactNode }) {
+  return <Panel title={`${title} · ${count}`} actions={action}>{children}</Panel>;
+}
+
+function EmptyOverviewCard({ icon, label, action, onClick, disabled = false }: { icon: ReactNode; label: string; action: string; onClick: () => void; disabled?: boolean }) {
+  return <button type="button" className="grid min-h-40 w-full place-items-center rounded-lg border border-dashed border-line bg-slate-50 p-5 text-center text-muted transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50" onClick={onClick} disabled={disabled}><span className="grid justify-items-center gap-2"><span className="grid h-12 w-12 place-items-center rounded-full bg-panel shadow-sm">{icon}</span><span className="font-semibold text-ink">{label}</span><span className="text-sm">{action}</span></span></button>;
+}
+
+function SessionSummaryCard({ session, event, onClick }: { session: AnalysisSession; event?: EventCatalogEvent; onClick: () => void }) {
+  const drivers = session.driver_details.length > 0 ? session.driver_details.map((driver) => driver.abbreviation) : session.drivers;
+  const rosterLabel = session.available_teams.length > 0 ? `${drivers.length} drivers · ${session.available_teams.length} teams` : `${drivers.length} drivers`;
+  return <button type="button" className="grid min-h-40 gap-4 rounded-xl border border-line bg-panel p-4 text-left transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-md" onClick={onClick}>
+    <span className="flex items-start justify-between gap-3"><span className="flex min-w-0 items-center gap-3"><CountryFlag code={event?.country_code ?? countryCode(event?.country)} country={event?.country} /><span className="grid min-w-0 gap-0.5"><span className="truncate font-semibold text-ink">{session.session.event}</span><span className="text-sm text-muted">{session.session.season} · {session.session.session}</span></span></span><StatusBadge value={session.load_state} /></span>
+    <span className="flex items-end justify-between gap-3"><span className="flex min-w-0 items-center"><span className="flex -space-x-2">{drivers.slice(0, 4).map((driver) => <DriverPortrait key={driver} driver={driver} season={session.session.season} className="h-9 w-9" />)}</span>{drivers.length > 4 && <span className="ml-2 text-xs font-semibold text-muted">+{drivers.length - 4}</span>}</span><span className="text-xs text-muted">{rosterLabel}</span></span>
+  </button>;
+}
+
+function AnalysisChartCard({ chart, recipe, session, onClick, compact = false }: { chart: ChartInstance; recipe?: AnalysisView["recipes"][number]; session?: AnalysisSession; onClick: () => void; compact?: boolean }) {
+  return <button type="button" className={cn("grid overflow-hidden rounded-xl border border-line bg-panel text-left transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-md", compact ? "grid-cols-[8rem_minmax(0,1fr)]" : "grid-rows-[auto_auto]")} onClick={onClick}>
+    <span className={cn("relative grid place-items-center overflow-hidden bg-slate-100", compact ? "min-h-24" : "aspect-video")}>
+      {chart.image_path ? <img src={`/api/analysis/assets/${chart.image_path}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : recipe ? <TemplateVisual recipe={recipe} large /> : <LineChart className="h-7 w-7 text-muted" />}
+      {chart.stale && <span className="absolute inset-x-0 bottom-0 bg-amber-50/95 px-2 py-1 text-center text-[11px] font-semibold text-amber-800">Stale render</span>}
+    </span>
+    <span className="grid content-start gap-1 p-3"><span className="flex min-w-0 items-start justify-between gap-2"><span className="line-clamp-2 font-semibold text-ink">{chart.name}</span><StatusBadge value={chart.generation_state} /></span><span className="truncate text-xs text-muted">{recipe?.display_name ?? chart.recipe_id}</span>{session && <span className="truncate text-xs text-muted">{session.session.event} · {session.session.session}</span>}</span>
+  </button>;
+}
+
+function CoverageItem({ label, value }: { label: string; value?: number | boolean }) {
+  const available = typeof value === "number" ? value > 0 : value === true;
+  const known = value !== undefined;
+  const display = typeof value === "number" ? (value > 0 ? value.toLocaleString() : "Unavailable") : value === true ? "Available" : value === false ? "Unavailable" : "Unknown";
+  return <div className="flex min-h-16 items-center gap-3 rounded-lg border border-line bg-slate-50 px-3 py-2"><span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", !known ? "bg-slate-200 text-muted" : available ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500")}>{available ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}</span><span className="grid"><span className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</span><span className="text-sm font-semibold text-ink">{display}</span></span></div>;
+}
+
+function SessionFact({ label, value }: { label: string; value: string }) {
+  return <div className="grid gap-1"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</dt><dd className="text-sm font-semibold text-ink">{value}</dd></div>;
+}
+
+function SessionResultPanel({ result, details, season }: { result?: SessionResult; details: AnalysisSession["driver_details"]; season: number }) {
+  const rows = result?.rows ?? [];
+  const kind = result?.kind ?? "session";
+  if (rows.length === 0) {
+    return <Panel title="Result" actions={result?.source ? <span className="text-xs text-muted">{result.source}</span> : undefined}><div className="grid min-h-28 place-items-center rounded-lg border border-dashed border-line bg-slate-50 text-sm text-muted">Session result unavailable</div></Panel>;
+  }
+  return <Panel title="Result" actions={<span className="text-xs text-muted">{result?.source}</span>}>
+    <div className="grid gap-5">
+      <div className="grid gap-3 md:grid-cols-3">{rows.slice(0, 3).map((row) => <ResultPodiumCard key={`${row.position}-${row.driver}`} row={row} rank={row.position} kind={kind} details={details} season={season} />)}</div>
+      {rows.length > 3 && <div className="overflow-x-auto"><table className="w-full min-w-[44rem] border-collapse text-left text-sm"><thead><tr className="border-b border-line text-xs uppercase tracking-wide text-muted"><th className="px-3 py-2 font-semibold">Pos</th><th className="px-3 py-2 font-semibold">Driver</th><th className="px-3 py-2 font-semibold">Team</th>{kind === "race" ? <><th className="px-3 py-2 text-right font-semibold">Grid</th><th className="px-3 py-2 text-right font-semibold">Change</th><th className="px-3 py-2 font-semibold">Status</th></> : kind === "qualifying" ? <><th className="px-3 py-2 text-right font-semibold">Q1</th><th className="px-3 py-2 text-right font-semibold">Q2</th><th className="px-3 py-2 text-right font-semibold">Q3</th></> : <><th className="px-3 py-2 text-right font-semibold">Best</th><th className="px-3 py-2 text-right font-semibold">Gap</th><th className="px-3 py-2 text-right font-semibold">Laps</th></>}</tr></thead><tbody>{rows.slice(3).map((row) => <ResultTableRow key={`${row.position}-${row.driver}`} row={row} kind={kind} details={details} season={season} />)}</tbody></table></div>}
+    </div>
+  </Panel>;
+}
+
+function ResultPodiumCard({ row, rank, kind, details, season }: { row: SessionResultRow; rank: number; kind: SessionResult["kind"]; details: AnalysisSession["driver_details"]; season: number }) {
+  const accent = row.team_color ? (row.team_color.startsWith("#") ? row.team_color : `#${row.team_color}`) : teamIdentityColor(row.team_name ?? "", details);
+  return <article className="relative grid min-h-32 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 overflow-hidden rounded-xl border border-line bg-slate-50 p-4" style={{ borderTopColor: accent, borderTopWidth: 3 }}><span className="absolute right-3 top-2 text-4xl font-black tabular-nums text-slate-200">{rank}</span><DriverPortrait driver={row.driver} season={season} className="h-16 w-16" /><span className="relative grid min-w-0 gap-1"><span className="truncate font-semibold text-ink">{row.full_name ?? row.driver}</span><span className="truncate text-xs text-muted">{row.team_name ?? "—"}</span><span className="mt-1 text-sm font-semibold tabular-nums text-brand">{resultPrimaryValue(row, kind)}</span><span className="text-xs text-muted">{resultSecondaryValue(row, kind)}</span></span></article>;
+}
+
+function ResultTableRow({ row, kind, details, season }: { row: SessionResultRow; kind: SessionResult["kind"]; details: AnalysisSession["driver_details"]; season: number }) {
+  const detail = details.find((item) => item.abbreviation === row.driver);
+  return <tr className="border-b border-line last:border-0"><td className="px-3 py-3 font-bold tabular-nums text-ink">{row.position}</td><td className="px-3 py-3"><span className="flex min-w-0 items-center gap-3"><DriverPortrait driver={row.driver} season={season} /><span className="truncate font-semibold text-ink">{row.full_name ?? detail?.full_name ?? row.driver}</span></span></td><td className="px-3 py-3 text-muted">{row.team_name ?? detail?.team_name ?? "—"}</td>{kind === "race" ? <><td className="px-3 py-3 text-right tabular-nums text-ink">{row.grid_position ?? "—"}</td><td className={cn("px-3 py-3 text-right font-semibold tabular-nums", (row.positions_gained ?? 0) > 0 ? "text-emerald-700" : (row.positions_gained ?? 0) < 0 ? "text-red-700" : "text-muted")}>{formatPositionChange(row.positions_gained)}</td><td className="px-3 py-3 text-muted">{row.status ?? "—"}</td></> : kind === "qualifying" ? ["Q1", "Q2", "Q3"].map((segment) => <td key={segment} className="px-3 py-3 text-right tabular-nums text-ink">{formatLapTime(row.segment_times?.[segment])}</td>) : <><td className="px-3 py-3 text-right tabular-nums text-ink">{formatLapTime(row.best_time_seconds)}</td><td className="px-3 py-3 text-right tabular-nums text-muted">{formatGapSeconds(row.gap_seconds, { signed: true, leaderLabel: "Leader" })}</td><td className="px-3 py-3 text-right tabular-nums text-muted">{row.lap_count ?? "—"}</td></>}</tr>;
+}
+
+function resultPrimaryValue(row: SessionResultRow, kind: SessionResult["kind"]): string {
+  if (kind === "race") return row.status ?? `From P${row.grid_position ?? "—"}`;
+  if (kind === "qualifying") return formatLapTime(row.segment_times?.Q3 ?? row.segment_times?.Q2 ?? row.segment_times?.Q1);
+  return formatLapTime(row.best_time_seconds);
+}
+
+function resultSecondaryValue(row: SessionResultRow, kind: SessionResult["kind"]): string {
+  if (kind === "race") return row.grid_position ? `Started P${row.grid_position} · ${formatPositionChange(row.positions_gained)}` : formatPositionChange(row.positions_gained);
+  if (kind === "qualifying") return ["Q1", "Q2", "Q3"].filter((segment) => row.segment_times?.[segment] != null).join(" · ") || "No segment time";
+  return `${formatGapSeconds(row.gap_seconds, { signed: true, leaderLabel: "Leader" })} · ${row.lap_count ?? 0} laps`;
+}
+
+function formatPositionChange(value: number | null | undefined): string {
+  if (value === null || value === undefined || value === 0) return "—";
+  return value > 0 ? `+${value}` : String(value);
+}
+
+function formatTemperatureRange(minimum: number | null | undefined, maximum: number | null | undefined): string {
+  if (minimum == null && maximum == null) return "—";
+  if (minimum == null || maximum == null || Math.abs(minimum - maximum) < 0.05) return `${(minimum ?? maximum)?.toFixed(1)}°C`;
+  return `${minimum.toFixed(1)}–${maximum.toFixed(1)}°C`;
+}
+
+function StaticDriverTeamGroup({ group, details, season }: { group: DriverTeamOptionGroup; details: AnalysisSession["driver_details"]; season?: number }) {
+  return <section className="grid gap-2"><header className="flex items-center justify-between gap-3 border-b border-line pb-2"><span className="flex min-w-0 items-center gap-2"><span className="h-5 w-1 rounded-full" style={{ backgroundColor: teamIdentityColor(group.team, details) }} /><span className="truncate text-sm font-semibold text-ink">{group.team}</span></span><span className="text-xs text-muted">{group.drivers.length}</span></header><div className="grid gap-2 sm:grid-cols-2">{group.drivers.map((driver) => <div key={driver} className="rounded-lg border border-line bg-panel p-3"><DriverIdentity driver={driver} details={details} season={season} /></div>)}</div></section>;
+}
+
 function recipeSupportsSession(supported: string[] | undefined, session?: string) {
   if (!session) return false;
   if (!supported || supported.length === 0) return true;
@@ -4269,17 +4588,50 @@ function recipeSupportsSession(supported: string[] | undefined, session?: string
 
 function TemplateVisual({ recipe, large = false }: { recipe: AnalysisView["recipes"][number]; large?: boolean }) {
   const preview = recipe.preview_image ?? recipe.preview_image_path ?? recipe.preview_asset;
-  if (preview) return <img className={cn("object-cover", large ? "h-28 w-full" : "h-16 w-24 rounded-md")} src={preview} alt={`Preview of ${recipe.display_name}`} />;
+  if (preview) return <img className={cn("object-cover", large ? "aspect-video w-full" : "h-16 w-24 rounded-md")} src={preview} alt={`Preview of ${recipe.display_name}`} />;
   const icons = { activity: Activity, timer: Timer, tyre: CircleDot, "line-chart": LineChart, "trending-up": TrendingUp, layers: Layers3, "git-compare": GitCompareArrows, repeat: Repeat2, users: Users, "list-ordered": ListOrdered, gauge: Gauge, "bar-chart": BarChart3, split: Split, "calendar-clock": CalendarClock, "chart-no-axes-combined": TrendingUp } as const;
   const Icon = icons[recipe.icon as keyof typeof icons] ?? LineChart;
-  return <span className={cn("grid shrink-0 place-items-center bg-gradient-to-br from-teal-50 to-blue-100 text-brand", large ? "h-28 w-full" : "h-16 w-24 rounded-md")}><Icon className={large ? "h-10 w-10" : "h-7 w-7"} /></span>;
+  return <span className={cn("grid shrink-0 place-items-center bg-gradient-to-br from-teal-50 to-blue-100 text-brand", large ? "aspect-video w-full" : "h-16 w-24 rounded-md")}><Icon className={large ? "h-10 w-10" : "h-7 w-7"} /></span>;
+}
+
+type DriverTeamOptionGroup = { team: string; drivers: string[] };
+
+function groupedDriverOptions(drivers: string[], details: AnalysisSession["driver_details"], filter: string): DriverTeamOptionGroup[] {
+  const groups = new Map<string, string[]>();
+  const normalizedFilter = filter.trim().toLowerCase();
+  for (const driver of drivers) {
+    const detail = details.find((item) => item.abbreviation === driver);
+    const team = detail?.team_name ?? "Other drivers";
+    if (normalizedFilter && !`${driver} ${detail?.full_name ?? ""} ${team}`.toLowerCase().includes(normalizedFilter)) continue;
+    groups.set(team, [...(groups.get(team) ?? []), driver]);
+  }
+  return [...groups.entries()].map(([team, groupedDrivers]) => ({ team, drivers: groupedDrivers }));
+}
+
+function teamIdentityColor(team: string, details: AnalysisSession["driver_details"]) {
+  const value = details.find((detail) => detail.team_name === team)?.team_color?.trim();
+  if (!value) return "#94a3b8";
+  return value.startsWith("#") ? value : `#${value}`;
+}
+
+function DriverPortrait({ driver, season, className = "h-10 w-10" }: { driver: string; season?: number; className?: string }) {
+  const portraitUrl = driverPortraitUrl(season, driver);
+  return <span className={cn("grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/80 bg-slate-100 text-[10px] font-bold text-ink", className)}>{portraitUrl ? <img src={portraitUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : driver.slice(0, 3)}</span>;
+}
+
+function DriverTeamGroup({ group, details, season, selected, onToggle }: { group: DriverTeamOptionGroup; details: AnalysisSession["driver_details"]; season?: number; selected: string[]; onToggle: (driver: string) => void }) {
+  return <section className="grid gap-2"><header className="flex items-center justify-between gap-3 border-b border-line pb-2"><span className="flex min-w-0 items-center gap-2"><span className="h-5 w-1 rounded-full" style={{ backgroundColor: teamIdentityColor(group.team, details) }} /><span className="truncate text-sm font-semibold text-ink">{group.team}</span></span><span className="text-xs text-muted">{group.drivers.length}</span></header><div className="grid gap-2 sm:grid-cols-2">{group.drivers.map((driver) => { const active = selected.includes(driver); return <button key={driver} type="button" aria-pressed={active} className={cn("flex items-center justify-between gap-3 rounded-lg border p-3 text-left transition hover:border-brand", active ? "border-brand bg-teal-50 ring-1 ring-brand/20" : "border-line bg-panel")} onClick={() => onToggle(driver)}><DriverIdentity driver={driver} details={details} season={season} /><span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border", active ? "border-brand bg-brand text-white" : "border-slate-300 bg-white")} aria-hidden="true">{active && <CheckCircle2 className="h-3.5 w-3.5" />}</span></button>; })}</div></section>;
+}
+
+function TeamIdentity({ team, details, season }: { team: string; details: AnalysisSession["driver_details"]; season?: number }) {
+  const members = details.filter((detail) => detail.team_name === team);
+  return <span className="flex min-w-0 items-center gap-3"><span className="flex w-14 shrink-0 -space-x-3">{members.length > 0 ? members.slice(0, 2).map((member) => <DriverPortrait key={member.abbreviation} driver={member.abbreviation} season={season} className="h-10 w-10" />) : <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-muted"><Users className="h-4 w-4" /></span>}</span><span className="grid min-w-0"><span className="truncate font-semibold text-ink">{team}</span><span className="truncate text-xs text-muted">{members.map((member) => member.abbreviation).join(" · ") || "Team"}</span></span></span>;
 }
 
 function DriverIdentity({ driver, details, season, emptyLabel = "Unknown" }: { driver: string; details: AnalysisSession["driver_details"]; season?: number; emptyLabel?: string }) {
   const detail = details.find((item) => item.abbreviation === driver);
-  const portraitUrl = driverPortraitUrl(season, driver);
   if (!driver) return <span className="text-muted">{emptyLabel}</span>;
-  return <span className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-bold text-ink">{portraitUrl ? <img src={portraitUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : driver.slice(0, 3)}</span><span className="grid min-w-0"><span className="truncate font-semibold text-ink">{detail?.full_name ?? driver}</span><span className="truncate text-xs text-muted">{detail?.team_name ?? driver}</span></span></span>;
+  return <span className="flex min-w-0 items-center gap-3"><DriverPortrait driver={driver} season={season} /><span className="grid min-w-0"><span className="truncate font-semibold text-ink">{detail?.full_name ?? driver}</span><span className="truncate text-xs text-muted">{detail?.team_name ?? driver}</span></span></span>;
 }
 
 function PresetPicker({ presets, selectedPresetId, filter, setFilter, onSelect, disabled = false }: { presets: ParameterPreset[]; selectedPresetId: string; filter: string; setFilter: (value: string) => void; onSelect: (presetId: string) => void; disabled?: boolean }) {
@@ -4357,11 +4709,11 @@ function ParameterSections({
 }) {
   const groups = groupedFields(fields);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-3">
       {groups.map(([group, groupFields]) => (
-        <section key={group} className="grid gap-3">
-          <div className="text-xs font-semibold uppercase tracking-normal text-muted">{group}</div>
-          <div className="grid gap-3 md:grid-cols-2">
+        <section key={group} className="overflow-hidden rounded-xl border border-line bg-panel shadow-sm">
+          <header className="flex items-center gap-3 border-b border-line bg-slate-50/80 px-4 py-3"><ParameterGroupIcon group={group} /><h3 className="text-sm font-semibold text-ink">{group}</h3></header>
+          <div className="grid gap-4 p-4 md:grid-cols-2">
             {groupFields.map((field) => {
               const state = parameterFieldState(field, allFields, parameters, diagnostics);
               const availableStints = Array.isArray(diagnostics?.analytical_basis.available_stints)
@@ -4612,13 +4964,42 @@ function visibleSchemaFields(fields: ParameterField[], parameters: Record<string
 function groupedFields(fields: ParameterField[]) {
   const groups = new Map<string, ParameterField[]>();
   for (const field of fields) {
-    const group = field.group ?? "Parameters";
+    const group = parameterGroup(field);
     groups.set(group, [...(groups.get(group) ?? []), field]);
   }
   return Array.from(groups.entries()).map(([group, groupFields]) => [
     group,
     groupFields.sort((left, right) => left.order - right.order)
   ] as const);
+}
+
+function parameterGroup(field: ParameterField) {
+  if (field.name === "title") return "Chart";
+  if (["drivers", "driver_selection_mode", "top_n", "teams", "driver_limit", "driver_order", "custom_driver_order"].includes(field.name)) return "Drivers";
+  if (["lap_number", "lap_range", "box_lap_policy"].includes(field.name)) return "Laps";
+  if (field.group === "General") return "Options";
+  if (field.group === "Style") return "Presentation";
+  return field.group ?? "Parameters";
+}
+
+function ParameterGroupIcon({ group }: { group: string }) {
+  const icons: Record<string, typeof LineChart> = {
+    Chart: LineChart,
+    Drivers: Users,
+    Laps: ListOrdered,
+    Telemetry: Activity,
+    Filters: Settings2,
+    Presentation: Image,
+    Strategy: Layers3,
+    Comparison: GitCompareArrows,
+    Delta: TrendingUp,
+    "Pit cycle": Repeat2,
+    Battle: Users,
+    Position: ListOrdered,
+    "Representative laps": Timer
+  };
+  const Icon = icons[group] ?? Settings2;
+  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal-50 text-brand"><Icon className="h-4 w-4" /></span>;
 }
 
 type ParameterFieldState = {

@@ -260,7 +260,47 @@ export type AnalysisSession = {
   available_teams: string[];
   data_cache: { directory: string; mode: "cache-or-fetch" | "cache-only"; fixture_path: string | null };
   load_state: "not_loaded" | "loading" | "loaded" | "failed" | "stale";
-  snapshot?: { snapshot_id: string; dataset_hash: string; dataset_path: string; snapshot_path: string } | null;
+  snapshot?: {
+    snapshot_id: string;
+    dataset_hash: string;
+    dataset_path: string;
+    snapshot_path: string;
+    source_type?: "fixture" | "fastf1";
+    cache_mode?: "cache-or-fetch" | "cache-only";
+    created_at?: string;
+    coverage?: { laps?: number; telemetry?: number; timing?: number; weather?: number; track_geometry?: boolean };
+    session_result?: {
+      kind?: "race" | "qualifying" | "practice" | "session";
+      source?: string;
+      status?: "available" | "partial" | "unavailable";
+      rows?: Array<{
+        position: number;
+        driver: string;
+        full_name?: string | null;
+        team_name?: string | null;
+        team_color?: string | null;
+        grid_position?: number | null;
+        positions_gained?: number | null;
+        status?: string | null;
+        best_time_seconds?: number | null;
+        gap_seconds?: number | null;
+        lap_count?: number | null;
+        segment_times?: Record<string, number | null>;
+      }>;
+    };
+    session_facts?: {
+      round_number?: number | null;
+      official_name?: string | null;
+      track_length_km?: number | null;
+      corner_count?: number | null;
+      conditions?: string;
+      air_temp_min_c?: number | null;
+      air_temp_max_c?: number | null;
+      track_temp_min_c?: number | null;
+      track_temp_max_c?: number | null;
+      interruptions?: string[];
+    };
+  } | null;
   stale: boolean;
   errors: string[];
 };

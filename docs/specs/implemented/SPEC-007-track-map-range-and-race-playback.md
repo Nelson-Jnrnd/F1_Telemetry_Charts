@@ -1036,7 +1036,7 @@ without changing plugin trust boundaries or allowing code authoring.
 | REQ-010 | Range-to-chart synchronization | Selector writes normalized `analysis.distance_range_m` and `selection.track_segment`; saved chart regenerates and selector reopens from saved parameters | `frontend/src/pages/AnalysisWorkbenchPage.tsx`; `src/f1_telemetry_charts/analysis/workspace.py`; `tests/test_analysis_workspace.py`; browser smoke check | Implemented in Slice 2 |
 | REQ-011 | Track segment chart annotations | Telemetry chart metadata records selected `track_segment`, corner metadata when used, and synchronized `distance_range_m` in generated artifact JSON | `src/f1_telemetry_charts/recipes/telemetry_trace.py`; `tests/test_analysis_workspace.py` | Implemented through Slice 3 |
 | REQ-012 | Race playback explorer | Snapshot-derived playback payload and Workbench Race Playback surface render canonical track map, car markers, current lap cursor, selected driver focus, and scrub controls | `src/f1_telemetry_charts/analysis/playback.py`; `src/f1_telemetry_charts/ui/server.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx`; `tests/test_analysis_workspace.py` | Implemented in Slice 4 |
-| REQ-013 | Time and lap playback modes | Time mode uses bounded session-time values; Lap mode uses bounded leader lap values snapped to leader lap-start timestamps; both modes render markers from shared session-time interpolation and remain manually scrubbed because automatic cursor advancement cannot keep pace with playback-frame generation | `src/f1_telemetry_charts/analysis/playback.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx`; `tests/test_analysis_workspace.py`; browser smoke check | Implemented through AMEND-018 |
+| REQ-013 | Time and lap playback modes | Time mode uses bounded session-time values and advances by elapsed wall-clock time at no more than four requests per second; Lap mode uses bounded leader lap values snapped to leader lap-start timestamps and advances one lap per five seconds at 1x. Both modes share Play/Pause and 1x-16x speed controls, wait for the active request, stop at the end, restart from the minimum, and pause on mode or session changes | `src/f1_telemetry_charts/analysis/playback.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx`; `frontend/src/lib/playbackClock.mjs`; `frontend/tests/playbackClock.test.mjs`; `tests/test_analysis_workspace.py`; desktop/mobile browser smoke check | Implemented through AMEND-025 |
 | REQ-014 | Position frame interpolation | Playback markers record exact/linear/nearest/missing interpolation status, maximum timestamp sample gap, sample gap seconds, and active/stale/missing marker state | `src/f1_telemetry_charts/analysis/playback.py`; `tests/test_analysis_workspace.py` | Implemented in Slice 4 |
 | REQ-015 | Playback context details | Marker context includes FastF1 seconds/lap timing relations, pit/position context, persisted timing-app compound and tyre age with loaded-lap current-stint fallback, last/best lap, official last/best sectors, and inferred equal-distance minisector states anchored to official lap boundaries when sampled telemetry omits exact endpoints. With no selection, timing remains absolute; one selected driver preserves the shared-reference relative mode; two or more selected drivers preserve absolute values and highlight the fastest selected comparable cell in Race LAST, Laps LAST/BEST, Last Sectors S1/S2/S3/LAP, and Best Sectors S1/S2/S3/THEO, including all exact ties. Non-comparable position, interval, gap, and tyre-age columns are not ranked. Last-lap and minisector values distinguish slower, personal-best, and visible session-best states while normal UI hides provenance unless debug mode is enabled. A single selected driver colors equal-distance minisector intervals on the map; multiple selected drivers color official track sectors using the loaded color of the driver with the fastest selected last-sector time | `src/f1_telemetry_charts/data/models.py`; `src/f1_telemetry_charts/data/gateways/fastf1.py`; `src/f1_telemetry_charts/analysis/playback.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx`; `tests/test_fastf1_gateway.py`; `tests/test_analysis_workspace.py`; browser smoke check | Implemented through AMEND-022 |
 | REQ-016 | Playback-driven chart range selection | Normalized playback-interval parameter support remains in the backend, but AMEND-010 removes chart-range application controls from the Race Playback surface pending a future explicit workflow | `src/f1_telemetry_charts/recipes/parameters.py`; `tests/test_analysis_workspace.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx`; browser smoke check | UI workflow deferred by AMEND-010 |
@@ -1046,7 +1046,7 @@ without changing plugin trust boundaries or allowing code authoring.
 | REQ-020 | LLM-safe track-map inspection | LLM inspection exposes bounded coverage, corner availability, track-map summaries, and playback summaries without raw point/frame arrays; parameter updates remain backend validated | `src/f1_telemetry_charts/llm/contract.py`; `tests/test_llm_contract.py` | Implemented through Slice 4 summaries |
 | NFR-001 | Interactive performance | Existing numeric range diagnostics and track selector remain responsive; playback now caches parsed snapshots and prepared indexes by immutable dataset hash, precomputes minisector inputs once, uses indexed timestamp lookup, and retains a bounded frame cache | `scripts/benchmark_playback.py`; `tests/test_playback_cache.py`; `src/f1_telemetry_charts/analysis/workspace.py`; `src/f1_telemetry_charts/analysis/playback.py`; benchmark against the canonical full-field Bahrain snapshot | Implemented through the 2026-09-02 performance remediation |
 | NFR-002 | Payload bounds | Track map and playback payloads default to 500 map points, cap requested point/frame/marker counts, expose source counts/metadata, and omit raw unbounded telemetry from LLM summaries | `src/f1_telemetry_charts/analysis/track_map.py`; `src/f1_telemetry_charts/analysis/playback.py`; `src/f1_telemetry_charts/ui/server.py`; `tests/test_analysis_workspace.py`; `tests/test_llm_contract.py` | Implemented through Slice 4 payloads |
-| NFR-003 | Responsive usability | Race Playback browser-checked at 1280x720 with no document-level horizontal or vertical overflow, a 430 px desktop timing console, a 20-row timing field using one exact row height across all views, and compact direct comparison tabs without internal horizontal overflow; the 390x844 stacked surface retains no horizontal overflow | `frontend/src/pages/AnalysisWorkbenchPage.tsx`; rebuilt `src/f1_telemetry_charts/ui/static/` assets; browser smoke check | Implemented through AMEND-015 |
+| NFR-003 | Responsive usability | Race Playback browser-checked at 1280x720 with no document-level horizontal or vertical overflow, a 430 px desktop timing console, a 20-row timing field using one exact row height across all views, and compact direct comparison tabs without internal horizontal overflow; the mobile stacked surface retains no horizontal overflow and keeps playback controls operable | `frontend/src/pages/AnalysisWorkbenchPage.tsx`; rebuilt `src/f1_telemetry_charts/ui/static/` assets; desktop/mobile browser smoke check | Implemented through AMEND-025 |
 | SEC-001 | Local snapshot boundary | Coverage and validation operate on open Analysis snapshots | `src/f1_telemetry_charts/analysis/workspace.py`; `src/f1_telemetry_charts/ui/server.py`; `tests/test_analysis_workspace.py` | Implemented for Slice 1 |
 | SEC-002 | No code authoring surface | Structured style, bounds, range, and LLM parameter APIs only | `src/f1_telemetry_charts/analysis/workspace.py`; `src/f1_telemetry_charts/llm/contract.py`; `frontend/src/pages/AnalysisWorkbenchPage.tsx` | Implemented for Slice 1 |
 | DATA-001 | Style source metadata | `StyleColor` and `SessionStyleMetadata` plus chart metadata `style_sources` | `src/f1_telemetry_charts/data/models.py`; `src/f1_telemetry_charts/recipes/parameters.py`; `tests/test_core_recipes.py`; `tests/test_fastf1_gateway.py` | Implemented in Slice 1 |
@@ -1861,6 +1861,34 @@ artifact metadata, and tests.
 - **Human approval reference:** Approved by Nelson Jeanrenaud in Codex on
   2026-08-03 through the explicit request to implement the Median Session
   Track Geometry plan.
+
+### AMEND-025
+
+- **Date:** 2026-09-02
+- **Reason:** Snapshot-scoped prepared-data and frame caching reduced canonical
+  full-field playback requests from multi-second latency to a 0.0141-second
+  warm median, making bounded automatic playback practical to evaluate again.
+- **Changed requirements:** Supersedes AMEND-018's removal of automatic-player
+  controls while preserving its backlog-safety concern. Race Playback provides
+  one shared title-line play/pause action and a `1×`, `2×`, `4×`, `8×`, `16×`
+  speed selector in both Lap and Time modes. Lap mode advances one leader lap
+  every five seconds at `1×`, divided by speed. Time mode advances by elapsed
+  wall-clock time multiplied by speed and requests at most four visible frames
+  per second. Automatic advancement must never start a new request while the
+  preceding playback request is pending. Playback stops at the available range
+  end; pressing Play at the end restarts from the minimum. Session or mode
+  changes pause playback. Manual scrubbing remains available while paused.
+- **Behavioral impact:** Analysts can test continuous Lap- or Time-based race
+  playback using the now-cached frame path. The single-request rule prevents a
+  slow or cold frame from creating a request backlog.
+- **Test impact:** Add deterministic frontend timer coverage for Lap and Time
+  advancement, speed scaling, end/restart behavior, session/mode pausing, and
+  request backpressure. Run frontend typecheck/build, backend/cache tests, the
+  canonical Bahrain playback benchmark, and desktop/mobile browser interaction
+  checks for both modes, viewport containment, and console errors.
+- **Human approval reference:** Approved by Nelson Jeanrenaud in Codex on
+  2026-09-02 after reviewing the proposed shared-player pacing, speed options,
+  backpressure, end behavior, and desktop/mobile validation plan.
 
 ## 2026-09-02 Performance remediation evidence
 

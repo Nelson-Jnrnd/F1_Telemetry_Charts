@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 from pathlib import Path
 from typing import Literal
 
@@ -252,6 +253,7 @@ def create_app(
     *,
     event_catalog: EventCatalog | None = None,
 ) -> FastAPI:
+    mimetypes.add_type("image/webp", ".webp")
     app = FastAPI(title="F1 Telemetry Charts Local UI")
     state = {
         "package_path": initial_package.resolve() if initial_package else None,
@@ -271,6 +273,20 @@ def create_app(
         tyres_dir = static_dir / "tyres"
         if tyres_dir.exists():
             app.mount("/tyres", StaticFiles(directory=tyres_dir), name="tyres")
+        portraits_dir = static_dir / "portraits"
+        if portraits_dir.exists():
+            app.mount(
+                "/portraits",
+                StaticFiles(directory=portraits_dir),
+                name="portraits",
+            )
+        template_previews_dir = static_dir / "template-previews"
+        if template_previews_dir.exists():
+            app.mount(
+                "/template-previews",
+                StaticFiles(directory=template_previews_dir),
+                name="template-previews",
+            )
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:

@@ -38,6 +38,10 @@ ALL_SUPPORTED_SESSION_TYPES = (
 )
 
 
+def _preview_asset(recipe_id: str) -> str:
+    return f"/template-previews/{recipe_id}.webp"
+
+
 @dataclass(frozen=True)
 class RecipeMetadata:
     recipe_id: str
@@ -98,12 +102,14 @@ def default_recipe_registry() -> RecipeRegistry:
             recipe_id="telemetry_trace",
             display_name="Telemetry trace",
             required_dataset_fields=("telemetry",),
+            preview_asset=_preview_asset("telemetry_trace"),
             icon="activity",
         ),
         RecipeMetadata(
             recipe_id="lap_time_delta",
             display_name="Lap time delta",
             required_dataset_fields=("laps",),
+            preview_asset=_preview_asset("lap_time_delta"),
             icon="timer",
         ),
         RecipeMetadata(
@@ -112,6 +118,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Full-race compound stints, pit events, and shared race context.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("tyre_strategy"),
             icon="tyre",
         ),
         RecipeMetadata(
@@ -120,6 +127,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Representative lap-time progression and robust driver-stint summaries.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("stint_pace"),
             icon="line-chart",
         ),
         RecipeMetadata(
@@ -128,6 +136,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Theil-Sen observed pace evolution by tyre age or stint progress.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("pace_evolution"),
             icon="trending-up",
         ),
         RecipeMetadata(
@@ -136,6 +145,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Controlled descriptive compound samples without causal offsets.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("compound_comparison"),
             icon="layers",
         ),
         RecipeMetadata(
@@ -144,6 +154,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Measured direct-gap change or derived cumulative representative pace delta.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("race_time_delta_evolution"),
             icon="git-compare",
         ),
         RecipeMetadata(
@@ -152,6 +163,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Measured focal-versus-rival change across one bounded stop cycle.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("pit_cycle_comparison"),
             icon="repeat",
         ),
         RecipeMetadata(
@@ -160,6 +172,7 @@ def default_recipe_registry() -> RecipeRegistry:
             required_dataset_fields=("laps",),
             description="Synchronized representative pace, direct gap, and tyre context for two drivers.",
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("driver_battle"),
             icon="users",
         ),
         RecipeMetadata(
@@ -167,14 +180,15 @@ def default_recipe_registry() -> RecipeRegistry:
             display_name="Position progression",
             required_dataset_fields=("laps",),
             supported_session_types=("sprint", "race"),
+            preview_asset=_preview_asset("position_progression"),
             icon="list-ordered",
         ),
-        RecipeMetadata(recipe_id="qualifying_progression", display_name="Qualifying Progression", required_dataset_fields=("laps",), description="Q1/Q2/Q3 valid-best and attempt chronology.", supported_session_types=("qualifying",), icon="gauge"),
-        RecipeMetadata(recipe_id="qualifying_margin_comparison", display_name="Pole and Cutoff Margins", required_dataset_fields=("laps",), description="Official within-segment pole and advancement margins.", supported_session_types=("qualifying",), icon="bar-chart"),
-        RecipeMetadata(recipe_id="qualifying_sector_contribution", display_name="Qualifying Sector Contribution", required_dataset_fields=("laps",), description="Reconciled Q3 pole-to-P2 signed sector contributions.", supported_session_types=("qualifying",), icon="split"),
-        RecipeMetadata(recipe_id="practice_run_overview", display_name="Practice Run Overview", required_dataset_fields=("laps",), description="Pit-bounded Practice run chronology with compound and representative coverage.", supported_session_types=("practice",), icon="calendar-clock"),
-        RecipeMetadata(recipe_id="practice_long_run_pace_summary", display_name="Practice Long-Run Pace Summary", required_dataset_fields=("laps",), description="Representative-lap median, IQR, sample, and compatibility context.", supported_session_types=("practice",), icon="chart-no-axes-combined"),
-        RecipeMetadata(recipe_id="practice_observed_pace_evolution", display_name="Practice Observed Pace Evolution", required_dataset_fields=("laps",), description="Representative laps and non-causal fitted run-progress trend.", supported_session_types=("practice",), icon="trending-up"),
+        RecipeMetadata(recipe_id="qualifying_progression", display_name="Qualifying Progression", required_dataset_fields=("laps",), description="Q1/Q2/Q3 valid-best and attempt chronology.", supported_session_types=("qualifying",), preview_asset=_preview_asset("qualifying_progression"), icon="gauge"),
+        RecipeMetadata(recipe_id="qualifying_margin_comparison", display_name="Pole and Cutoff Margins", required_dataset_fields=("laps",), description="Official within-segment pole and advancement margins.", supported_session_types=("qualifying",), preview_asset=_preview_asset("qualifying_margin_comparison"), icon="bar-chart"),
+        RecipeMetadata(recipe_id="qualifying_sector_contribution", display_name="Qualifying Sector Contribution", required_dataset_fields=("laps",), description="Reconciled Q3 pole-to-P2 signed sector contributions.", supported_session_types=("qualifying",), preview_asset=_preview_asset("qualifying_sector_contribution"), icon="split"),
+        RecipeMetadata(recipe_id="practice_run_overview", display_name="Practice Run Overview", required_dataset_fields=("laps",), description="Pit-bounded Practice run chronology with compound and representative coverage.", supported_session_types=("practice",), preview_asset=_preview_asset("practice_run_overview"), icon="calendar-clock"),
+        RecipeMetadata(recipe_id="practice_long_run_pace_summary", display_name="Practice Long-Run Pace Summary", required_dataset_fields=("laps",), description="Representative-lap median, IQR, sample, and compatibility context.", supported_session_types=("practice",), preview_asset=_preview_asset("practice_long_run_pace_summary"), icon="chart-no-axes-combined"),
+        RecipeMetadata(recipe_id="practice_observed_pace_evolution", display_name="Practice Observed Pace Evolution", required_dataset_fields=("laps",), description="Representative laps and non-causal fitted run-progress trend.", supported_session_types=("practice",), preview_asset=_preview_asset("practice_observed_pace_evolution"), icon="trending-up"),
     ]
     return RecipeRegistry(
         recipes,

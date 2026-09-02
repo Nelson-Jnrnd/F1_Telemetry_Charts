@@ -168,6 +168,9 @@ class DatasetSnapshot(BaseModel):
     created_at: datetime
     framework_version: str
     dataset_hash: str
+    coverage: dict[str, int | bool] = Field(default_factory=dict)
+    session_result: dict[str, Any] = Field(default_factory=dict)
+    session_facts: dict[str, Any] = Field(default_factory=dict)
     provenance: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -298,6 +301,7 @@ class AnalysisService:
         raw = json.loads(path.read_text(encoding="utf-8"))
         analysis = AnalysisWorkspace.model_validate(raw)
         analysis = _migrate_loaded_strategy_contracts(analysis)
+        analysis = _hydrate_snapshot_summaries(self.root, analysis)
         return analysis.model_copy(update={"root_path": self.root}, deep=True)
 
     def save(self, analysis: AnalysisWorkspace) -> AnalysisWorkspace:
@@ -1765,7 +1769,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             field_type="text",
             required=False,
             default=None,
-            group="General",
+            group="Chart",
             order=10,
         ),
         ParameterField(
@@ -1774,7 +1778,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             field_type="driver_selector",
             required=False,
             default=[],
-            group="General",
+            group="Drivers",
             order=20,
             visible_when={"driver_selection_mode": "selected"},
             reset_group="selection",
@@ -1786,7 +1790,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             required=False,
             default="all_session",
             options=["all_session", "selected", "top_n", "teams"],
-            group="General",
+            group="Drivers",
             order=21,
             reset_group="selection",
         ),
@@ -1797,7 +1801,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             required=False,
             default=None,
             minimum=1,
-            group="General",
+            group="Drivers",
             order=22,
             visible_when={"driver_selection_mode": "top_n"},
             required_when={"driver_selection_mode": "top_n"},
@@ -1809,9 +1813,8 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             field_type="driver_selector",
             required=False,
             default=[],
-            group="General",
+            group="Drivers",
             order=23,
-            mode="advanced",
             visible_when={"driver_selection_mode": "teams"},
             required_when={"driver_selection_mode": "teams"},
             reset_group="selection",
@@ -1823,7 +1826,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             required=False,
             default=None,
             minimum=1,
-            group="General",
+            group="Drivers",
             order=24,
             mode="advanced",
             reset_group="selection",
@@ -1842,7 +1845,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
                 "selection_order",
                 "custom",
             ],
-            group="General",
+            group="Drivers",
             order=25,
             mode="advanced",
             reset_group="selection",
@@ -1853,7 +1856,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             field_type="driver_selector",
             required=False,
             default=[],
-            group="General",
+            group="Drivers",
             order=26,
             mode="advanced",
             visible_when={"driver_order": "custom"},
@@ -1866,7 +1869,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
             field_type="lap_range",
             required=False,
             default=None,
-            group="General",
+            group="Laps",
             order=30,
             reset_group="filters",
         ),
@@ -1884,7 +1887,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
                 "only_in_laps",
                 "only_out_laps",
             ],
-            group="General",
+            group="Laps",
             order=31,
             mode="advanced",
             reset_group="filters",
@@ -1949,7 +1952,7 @@ def recipe_parameter_schema(recipe_id: str) -> RecipeParameterSchema:
                 field_type="number",
                 default=None,
                 minimum=1,
-                group="General",
+                group="Laps",
                 order=29,
                 reset_group="filters",
             ),
@@ -2608,6 +2611,9 @@ def _write_snapshot(
         created_at=_now(),
         framework_version=_framework_version(),
         dataset_hash=dataset_hash,
+        coverage=_dataset_coverage(dataset),
+        session_result=_session_result_summary(dataset),
+        session_facts=_session_facts_summary(dataset),
         provenance=dataset.provenance.model_dump(mode="json"),
     )
     _write_json(session_dir / "snapshot.json", snapshot.model_dump(mode="json"))
@@ -2624,6 +2630,265 @@ def _read_snapshot_dataset_cached(path: Path, dataset_hash: str) -> SessionDatas
     return ensure_track_geometry(
         SessionDataset.model_validate(json.loads(path.read_text(encoding="utf-8")))
     )
+
+
+def _dataset_coverage(dataset: SessionDataset) -> dict[str, int | bool]:
+    return {
+        "laps": len(dataset.laps),
+        "telemetry": len(dataset.telemetry),
+        "timing": len(dataset.timing),
+        "weather": len(dataset.weather),
+        "track_geometry": dataset.track_geometry is not None,
+    }
+
+
+def _hydrate_snapshot_summaries(
+    analysis_root: Path,
+    analysis: AnalysisWorkspace,
+) -> AnalysisWorkspace:
+    sessions: list[AnalysisSession] = []
+    changed = False
+    for session in analysis.sessions:
+        snapshot = session.snapshot
+        if (
+            snapshot is None
+            or (
+                snapshot.coverage
+                and snapshot.session_result
+                and snapshot.session_facts
+            )
+        ):
+            sessions.append(session)
+            continue
+        try:
+            dataset = SessionDataset.model_validate(
+                json.loads((analysis_root / snapshot.dataset_path).read_text(encoding="utf-8"))
+            )
+        except (OSError, ValueError, json.JSONDecodeError):
+            sessions.append(session)
+            continue
+        sessions.append(
+            session.model_copy(
+                update={
+                    "snapshot": snapshot.model_copy(
+                        update={
+                            "coverage": snapshot.coverage or _dataset_coverage(dataset),
+                            "session_result": snapshot.session_result
+                            or _session_result_summary(dataset),
+                            "session_facts": snapshot.session_facts
+                            or _session_facts_summary(dataset),
+                        },
+                        deep=True,
+                    )
+                },
+                deep=True,
+            )
+        )
+        changed = True
+    if not changed:
+        return analysis
+    return analysis.model_copy(update={"sessions": sessions}, deep=True)
+
+
+def _session_result_summary(dataset: SessionDataset) -> dict[str, Any]:
+    session_name = dataset.metadata.session.strip().lower()
+    details = {driver.abbreviation: driver for driver in dataset.drivers}
+    lap_counts = {
+        driver: len({lap.lap_number for lap in dataset.laps if lap.driver == driver})
+        for driver in details
+    }
+    best_laps = {
+        driver: min(
+            (
+                lap.lap_time_seconds
+                for lap in dataset.laps
+                if lap.driver == driver
+                and not lap.is_deleted
+                and lap.lap_time_seconds is not None
+                and lap.lap_time_seconds > 0
+            ),
+            default=None,
+        )
+        for driver in details
+    }
+
+    def row(
+        driver: str,
+        position: int,
+        *,
+        best_time_seconds: float | None = None,
+        gap_seconds: float | None = None,
+        lap_count: int | None = None,
+        segment_times: dict[str, float | None] | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        detail = details.get(driver)
+        grid = detail.grid_position if detail else None
+        return {
+            "position": position,
+            "driver": driver,
+            "full_name": detail.full_name if detail else None,
+            "team_name": detail.team_name if detail else None,
+            "team_color": detail.team_color if detail else None,
+            "grid_position": grid,
+            "positions_gained": grid - position if grid is not None else None,
+            "status": status or (detail.result_status if detail else None),
+            "best_time_seconds": best_time_seconds,
+            "gap_seconds": gap_seconds,
+            "lap_count": lap_count,
+            "segment_times": segment_times or {},
+        }
+
+    if session_name in {"race", "r", "sprint", "sprint race"}:
+        classified = sorted(
+            (
+                driver
+                for driver in dataset.drivers
+                if driver.classification_position is not None
+            ),
+            key=lambda driver: (driver.classification_position or 999, driver.abbreviation),
+        )
+        rows = [
+            row(
+                driver.abbreviation,
+                driver.classification_position or index + 1,
+                best_time_seconds=best_laps.get(driver.abbreviation),
+                lap_count=lap_counts.get(driver.abbreviation),
+            )
+            for index, driver in enumerate(classified)
+        ]
+        kind = "race"
+        source = "Official classification"
+    elif session_name in {"qualifying", "q"}:
+        segment_times: dict[str, dict[str, float | None]] = {}
+        for segment in dataset.qualifying_segments:
+            for entry in segment.entries:
+                segment_times.setdefault(entry.driver, {})[segment.segment] = entry.time_seconds
+        classified = sorted(
+            (
+                driver
+                for driver in dataset.drivers
+                if driver.classification_position is not None
+            ),
+            key=lambda driver: (driver.classification_position or 999, driver.abbreviation),
+        )
+        rows = [
+            row(
+                driver.abbreviation,
+                driver.classification_position or index + 1,
+                best_time_seconds=best_laps.get(driver.abbreviation),
+                segment_times=segment_times.get(driver.abbreviation),
+            )
+            for index, driver in enumerate(classified)
+        ]
+        kind = "qualifying"
+        source = "Official classification"
+    elif session_name in {"fp1", "fp2", "fp3", "practice 1", "practice 2", "practice 3"}:
+        if dataset.practice_classification:
+            rows = [
+                row(
+                    entry.driver,
+                    entry.position,
+                    best_time_seconds=entry.fastest_time_seconds,
+                    gap_seconds=entry.gap_seconds,
+                    lap_count=entry.lap_count,
+                    status=entry.status,
+                )
+                for entry in sorted(
+                    dataset.practice_classification,
+                    key=lambda entry: (entry.position, entry.driver),
+                )
+            ]
+            source = "Official classification"
+        else:
+            ordered = sorted(
+                (
+                    (driver, value)
+                    for driver, value in best_laps.items()
+                    if value is not None
+                ),
+                key=lambda item: (item[1], item[0]),
+            )
+            leader = ordered[0][1] if ordered else None
+            rows = [
+                row(
+                    driver,
+                    index + 1,
+                    best_time_seconds=value,
+                    gap_seconds=value - leader if leader is not None else None,
+                    lap_count=lap_counts.get(driver),
+                )
+                for index, (driver, value) in enumerate(ordered)
+            ]
+            source = "Recorded timing"
+        kind = "practice"
+    else:
+        classified = sorted(
+            (
+                driver
+                for driver in dataset.drivers
+                if driver.classification_position is not None
+            ),
+            key=lambda driver: (driver.classification_position or 999, driver.abbreviation),
+        )
+        rows = [
+            row(
+                driver.abbreviation,
+                driver.classification_position or index + 1,
+                best_time_seconds=best_laps.get(driver.abbreviation),
+                lap_count=lap_counts.get(driver.abbreviation),
+            )
+            for index, driver in enumerate(classified)
+        ]
+        kind = "session"
+        source = "Official classification"
+
+    expected = len(dataset.drivers)
+    status = "available" if rows and len(rows) >= expected else "partial" if rows else "unavailable"
+    return {"kind": kind, "source": source, "status": status, "rows": rows}
+
+
+def _session_facts_summary(dataset: SessionDataset) -> dict[str, Any]:
+    geometry = dataset.track_geometry
+    track_length_km = None
+    if geometry is not None:
+        track_length_km = (
+            geometry.distance_bounds.maximum - geometry.distance_bounds.minimum
+        ) / 1000
+    air_values = [sample.air_temp_c for sample in dataset.weather if sample.air_temp_c is not None]
+    track_values = [sample.track_temp_c for sample in dataset.weather if sample.track_temp_c is not None]
+    rainfall = [sample.rainfall for sample in dataset.weather if sample.rainfall is not None]
+    wet_compound = any((lap.compound or "").upper() in {"WET", "INTERMEDIATE"} for lap in dataset.laps)
+    slick_compound = any((lap.compound or "").upper() in {"SOFT", "MEDIUM", "HARD"} for lap in dataset.laps)
+    if (any(rainfall) or wet_compound) and (not rainfall or not all(rainfall) or slick_compound):
+        conditions = "Mixed"
+    elif any(rainfall) or wet_compound:
+        conditions = "Wet"
+    elif rainfall or dataset.weather or slick_compound:
+        conditions = "Dry"
+    else:
+        conditions = "Unknown"
+    interruptions: list[str] = []
+    statuses = {record.status.strip().lower() for record in dataset.session_status}
+    track_statuses = {character for lap in dataset.laps for character in (lap.track_status or "")}
+    if any("red" in status or "abort" in status for status in statuses) or "5" in track_statuses:
+        interruptions.append("Red flag")
+    if "4" in track_statuses:
+        interruptions.append("Safety car")
+    if "6" in track_statuses or "7" in track_statuses:
+        interruptions.append("Virtual safety car")
+    return {
+        "round_number": dataset.metadata.round_number,
+        "official_name": dataset.metadata.official_name,
+        "track_length_km": track_length_km,
+        "corner_count": len(dataset.circuit_info.corners) if dataset.circuit_info else None,
+        "conditions": conditions,
+        "air_temp_min_c": min(air_values) if air_values else None,
+        "air_temp_max_c": max(air_values) if air_values else None,
+        "track_temp_min_c": min(track_values) if track_values else None,
+        "track_temp_max_c": max(track_values) if track_values else None,
+        "interruptions": interruptions,
+    }
 
 
 def _write_json(path: Path, payload: Any) -> None:

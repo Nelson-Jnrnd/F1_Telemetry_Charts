@@ -1073,14 +1073,14 @@ backend behavior change.
 | REQ-004 | ChartLightbox | `frontend/src/components/ChartLightbox.tsx` | `pnpm typecheck`; Chromium interaction check | Implemented and verified |
 | REQ-005 | Observation editing | Analysis Review editor; review APIs | `pnpm typecheck`; preview/Analysis tests | Implemented via SPEC-004 |
 | REQ-006 | DetailPanel | `frontend/src/components/DetailPanel.tsx` | `pnpm typecheck` | Implemented |
-| REQ-007 | Analysis Workbench forms | `AnalysisWorkbenchPage.tsx`; schema-driven controls; season-aware local driver portrait resolver and catalog | `pnpm typecheck`; Analysis tests; `tests.test_driver_portrait_catalog` | Implemented via SPEC-004 and AMEND-005 |
-| REQ-008 | Chart-template selector | `AnalysisWorkbenchPage.tsx` Add Chart flow | `pnpm typecheck`; plugin/Analysis tests | Implemented via SPEC-004/SPEC-005 |
+| REQ-007 | Analysis Workbench forms | `AnalysisWorkbenchPage.tsx`; task-oriented parameter sections; visual Overview and loaded-session detail; progressive advanced disclosure; season-aware driver/team identity | `pnpm typecheck`; Analysis tests; `tests.test_driver_portrait_catalog`; desktop selector/configuration/session browser checks | Implemented via SPEC-004 and AMEND-005 through AMEND-007 |
+| REQ-008 | Chart-template selector | `AnalysisWorkbenchPage.tsx` Add Chart flow; renderer-generated assets under `frontend/public/template-previews/` | `pnpm typecheck`; plugin/Analysis/static asset tests; desktop template-picker browser check | Implemented via SPEC-004/SPEC-005 and AMEND-007 |
 | REQ-009 | Plugins page | `frontend/src/pages/PluginsPage.tsx` | `pnpm typecheck`; `tests.test_plugins` | Implemented |
 | REQ-010 | Run History page | `frontend/src/pages/RunHistoryPage.tsx` | `pnpm typecheck`; `tests.test_workbench_api` | Implemented |
 | REQ-011 | Toast/notification system | `frontend/src/components/ui/Toast.tsx`; `frontend/src/App.tsx` | `pnpm typecheck` | Implemented |
 | REQ-012 | Advanced raw data disclosure | `AnalysisWorkbenchPage.tsx`; `DetailPanel.tsx` | `pnpm typecheck`; code inspection | Implemented |
-| NFR-001 | Build reproducibility | `frontend/package.json`; `frontend/pnpm-lock.yaml`; `scripts/backfill_driver_portraits.py`; versioned portrait manifest and built static assets | `pnpm typecheck`; `pnpm build`; `tests.test_driver_portrait_catalog` | Implemented |
-| NFR-002 | Layout stability | `frontend/src/components/AppShell.tsx`; `frontend/src/pages/` | `pnpm build`; responsive browser evidence at desktop, tablet, and mobile widths | Implemented, visual verified |
+| NFR-001 | Build reproducibility | `frontend/package.json`; `frontend/pnpm-lock.yaml`; `scripts/backfill_driver_portraits.py`; `scripts/generate_template_previews.py`; versioned portrait/preview assets and built static assets | `pnpm typecheck`; `pnpm build`; portrait and static preview tests | Implemented |
+| NFR-002 | Layout stability | `frontend/src/components/AppShell.tsx`; `frontend/src/pages/AnalysisWorkbenchPage.tsx` stable overview/session/chart layouts | `pnpm build`; responsive evidence plus AMEND-007 desktop browser check | Implemented, visual verified |
 | NFR-003 | Accessibility | Radix wrappers and uniquely labeled Review actions | `pnpm typecheck`; targeted Chromium keyboard navigation | Implemented and verified for governed surfaces |
 | NFR-004 | Package scale | Analysis Export inspection structures | `pnpm typecheck`; generated 20-chart/50-observation fixture | Implemented and verified |
 | NFR-005 | Dependency boundaries | Python UI remains isolated from core imports | `tests.test_dependency_boundaries` | Implemented |
@@ -1093,12 +1093,12 @@ backend behavior change.
 | API-001 | Backend validation authority | `frontend/src/api.ts`; `AnalysisWorkbenchPage` actions | Analysis API tests; `pnpm typecheck` | Implemented via SPEC-004 |
 | API-002 | API error mapping | `frontend/src/api.ts`; `App.tsx`; `AnalysisWorkbenchPage` | `pnpm typecheck`; Analysis API tests | Implemented via SPEC-004 |
 | API-003 | SPEC-002 API compatibility | No API contract changes | Targeted Python tests | Implemented |
-| UX-001 | Work-focused visual system | `AppShell`; page panels/tables/forms; season-correct local driver identity assets | `pnpm build`; responsive browser evidence dated 2026-08-03; historical-session browser check dated 2026-09-01 | Implemented, visual verified |
+| UX-001 | Work-focused visual system | `AppShell`; visual Analysis Overview; event-led session detail; chart galleries; season-correct driver and template assets | `pnpm build`; responsive browser evidence dated 2026-08-03; historical-session and AMEND-007 desktop checks dated 2026-09-01 | Implemented, visual verified |
 | UX-002 | Component reuse | `frontend/src/components/ui/` reused by all pages; shared `driverPortraitUrl` resolver | `pnpm typecheck`; code inspection | Implemented |
 | UX-003 | Review workflow clarity | Analysis Review editor | preview/Analysis tests; Chromium save/cancel interaction | Implemented and verified |
 | UX-004 | Chart inspection | `ChartLightbox` | `pnpm typecheck`; Chromium open/Escape/backdrop interaction | Implemented and verified |
-| UX-005 | Detail readability | `DetailPanel` domain branches; season-aware driver identity in Workbench selectors | `pnpm typecheck`; catalog integrity test; browser inspection | Implemented |
-| UX-006 | Field-level feedback | Analysis chart/session diagnostics and form rendering | Analysis tests; `pnpm typecheck` | Implemented via SPEC-004 |
+| UX-005 | Detail readability | `DetailPanel` domain branches; season-aware driver identity; loaded-session data/roster/chart sections with technical disclosure | `pnpm typecheck`; catalog/static asset tests; browser inspection | Implemented through AMEND-007 |
+| UX-006 | Field-level feedback | Analysis chart/session diagnostics, snapshot coverage, and single in-preview generation status | Analysis tests; `pnpm typecheck`; generation-state browser check | Implemented via SPEC-004 and AMEND-007 |
 | UX-007 | Responsive layout | `AppShell`; responsive Tailwind grids; stacked chart-options panel | `docs/reports/SPEC-003-UX-007-responsive-evidence.md`; desktop/tablet/mobile screenshots | Implemented and verified |
 
 ## Implementation notes
@@ -1124,6 +1124,23 @@ Implementation update 2026-07-21:
   tests, governance validation, spec validation, and drift validation.
 - Browser visual verification remains pending because the Codex in-app browser
   connector fails during setup with `Cannot redefine property: process`.
+
+Implementation update 2026-09-01 (AMEND-007):
+
+- Replaced the counter-only Analysis Overview with visual session and chart
+  sections plus compact status, without a next-action or publication-progress
+  workflow.
+- Rebuilt loaded-session detail around event identity, real snapshot coverage,
+  team-grouped season portraits, dependent charts, subordinate removal, and
+  disclosed technical metadata.
+- Exposed portrait and template-preview static routes and generated 16 WebP
+  previews through the production chart renderer from accepted Race,
+  Qualifying, and Practice datasets.
+- Reduced chart generation to one in-preview indicator and removed the internal
+  pipeline sentence.
+- Full discovery passed with 202 tests; frontend typecheck/build, governance,
+  spec, and drift validation passed. Desktop browser checks confirmed overview,
+  session, portrait, template, and generation behavior without console errors.
 
 Responsive verification update 2026-08-03:
 
@@ -1258,6 +1275,87 @@ Closeout verification update 2026-08-04:
 - **Human approval reference:** Nelson Jeanrenaud approved a season-aware local
   portrait catalog and historical online backfill in the Codex task
   conversation on 2026-09-01.
+
+### AMEND-006
+
+- **Date:** 2026-09-01
+- **Reason:** Product review found that driver selection remains visually flat,
+  team selection does not expose usable team identity, and Configure exposes
+  the schema's generic `General` bucket as a dense configurator rather than a
+  guided chart task.
+- **Changed requirements:** REQ-007, NFR-002, NFR-003, UX-001, UX-002,
+  UX-005, UX-006.
+- **Behavioral impact:** Driver choices are grouped by the loaded session's
+  teams and retain season-correct portraits. Team choices use visual roster
+  cards with team color and driver portraits instead of rendering a team name
+  as if it were a driver. Driver-selection policy uses explicit choices rather
+  than a combobox, and selecting teams reveals the team picker in the default
+  configuration view. Configure uses task-oriented sections such as Drivers,
+  Laps, Comparison, and Presentation; it does not expose `General` as a visible
+  product concept. Add Chart omits the duplicate parameter-title input and the
+  final chart-name step owns both the chart name and rendered title. Advanced
+  fields are shown through one progressive disclosure control rather than
+  competing Basic/Advanced mode buttons.
+- **Test impact:** Frontend typecheck/build and desktop browser interaction must
+  verify team grouping, team visual identity, team-mode visibility, selection
+  persistence, absence of a visible General section, single title entry, and
+  stable advanced disclosure. Existing Analysis API and schema tests remain
+  required.
+- **Human approval reference:** Nelson Jeanrenaud approved the previously
+  recommended Configure, driver, and team selection design in the Codex task
+  conversation on 2026-09-01.
+
+### AMEND-007
+
+- **Date:** 2026-09-01
+- **Reason:** Product review found that the Analysis Overview and loaded-session
+  surfaces remain implementation-oriented, local portrait assets are not served
+  by the packaged UI, template cards lack representative imagery, and chart
+  generation presents duplicate progress indicators and verbose internal copy.
+- **Changed requirements:** REQ-007, REQ-008, NFR-001, NFR-002, UX-001,
+  UX-002, UX-005, UX-006.
+- **Behavioral impact:** The desktop Analysis Overview presents visual session
+  cards, a generated-chart gallery, and compact analysis status without a
+  prescribed next-action workflow or publication-progress section. A loaded
+  session presents event/session identity, a team-grouped portrait roster,
+  charts that use the session, compact data availability, and progressively
+  disclosed technical details; removal is visually subordinate to reload.
+  The local server exposes the versioned portrait catalog. Built-in chart
+  templates use committed previews generated from the application's real chart
+  renderer and canonical fixture data. Chart generation displays exactly one
+  progress indicator inside the chart preview and omits internal pipeline copy.
+- **Test impact:** Add static portrait route coverage and template-preview asset
+  integrity coverage. Frontend typecheck/build and desktop browser interaction
+  must verify overview/session hierarchy, team grouping, session-linked chart
+  navigation, progressive technical details, image delivery, and one generation
+  indicator.
+- **Human approval reference:** Nelson Jeanrenaud approved items 1-5 in the
+  Codex task conversation on 2026-09-01, explicitly excluding a Next action
+  workflow and publication-progress section from the Analysis Overview.
+
+### AMEND-008
+
+- **Date:** 2026-09-02
+- **Reason:** Product review requested the session outcome and useful
+  session-global context on loaded-session detail, and found the two-column
+  chart-template dialog too narrow for its card content.
+- **Changed requirements:** REQ-007, REQ-008, NFR-002, UX-001, UX-005.
+- **Behavioral impact:** Loaded-session detail presents a session-type-aware
+  result: Race/Sprint classification and grid change, Qualifying segment times,
+  and official Practice classification or explicitly labeled recorded timing
+  when official classification is unavailable. A visual top three precedes the
+  remaining classification. Round/location, circuit length/corners, recorded
+  conditions, and present interruptions add compact session context; chart-
+  derived strategy or narrative facts remain excluded. The desktop template
+  dialog expands to approximately 1,100 pixels, retains two columns and a
+  separately scrolling card region, uses 16:9 previews, and does not truncate
+  descriptions.
+- **Test impact:** Analysis model/API tests cover each result source and session
+  facts. Frontend typecheck/build and desktop browser checks verify adaptive
+  columns, missing-data labeling, session context, dialog width, complete card
+  descriptions, and stable scrolling.
+- **Human approval reference:** Nelson Jeanrenaud approved the complete
+  recommended scope in the Codex task conversation on 2026-09-02.
 
 ## Review checklist
 
