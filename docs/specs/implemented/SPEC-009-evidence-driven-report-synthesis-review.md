@@ -1284,6 +1284,36 @@ implementation plan once their exact interfaces exist.
   session-wide behavior and approved this amendment in the Codex task
   conversation on 2026-08-27.
 
+### AMEND-002: Use explicit reviewed evidence promotion for question-led investigations
+
+- **Date:** 2026-09-03
+- **Reason:** SPEC-014 adds an analyst-owned Question, Explore, Compare, and
+  Explain loop before publication. In that workflow, generated-chart presence
+  is no longer the best proxy for analytical intent because the investigation
+  has an explicit reviewed Scope transition and may inspect authoritative typed
+  results through charts, tables, or other evidence renderings.
+- **Changed requirements:** REQ-001 through REQ-010, REQ-012 through REQ-015,
+  NFR-001, NFR-003, DATA-001 through DATA-005, API-002 through API-004, and
+  UX-001 through UX-004.
+- **Behavioral impact:** Legacy Analyses continue to use generated chart
+  instances as their narrative-evidence scope until an approved migration is
+  applied. An implemented question-led investigation instead requires an
+  explicit human promotion of current typed result/evidence identity into
+  publication Scope. Computation, planner selection, evidence linkage, or chart
+  generation alone cannot promote evidence. Charts remain optional many-to-many
+  evidence renderings. Promotion does not change provider-owned measurements,
+  limitations, quality, report disposition, review state, freshness, or
+  publication readiness, and unpromoted evidence cannot create Findings or
+  Story claims.
+- **Test impact:** Add legacy chart-scope regression, explicit-promotion,
+  unpromoted-result exclusion, chart-independent evidence identity, stale
+  promotion, human-authority, migration, and publication-readiness tests under
+  SPEC-018 through SPEC-021. Existing Race, Qualifying, Practice, and standard-
+  weekend behavior remains required until the question-led path is implemented
+  and migrated.
+- **Human approval reference:** Nelson Jeanrenaud approved SPEC-014 and its
+  explicit evidence-promotion authority in Codex on 2026-09-03.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

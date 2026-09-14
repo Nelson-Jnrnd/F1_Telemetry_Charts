@@ -98,3 +98,25 @@ __all__ += [
     "render_weekend_markdown",
     "write_weekend_package",
 ]
+
+from f1_telemetry_charts.analysis.investigations import (
+    Actor,
+    AuthorityReference,
+    InvestigationIndex,
+    InvestigationRecord,
+    InvestigationService,
+    MutationToken,
+    PlanningService,
+    QuestionContent,
+)
+
+__all__ += [
+    "Actor",
+    "AuthorityReference",
+    "InvestigationIndex",
+    "InvestigationRecord",
+    "InvestigationService",
+    "MutationToken",
+    "PlanningService",
+    "QuestionContent",
+]

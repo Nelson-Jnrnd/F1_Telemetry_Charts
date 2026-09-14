@@ -1357,6 +1357,37 @@ Closeout verification update 2026-08-04:
 - **Human approval reference:** Nelson Jeanrenaud approved the complete
   recommended scope in the Codex task conversation on 2026-09-02.
 
+### AMEND-009: Extend the existing shell for governed question-led investigation
+
+- **Date:** 2026-09-04
+- **Reason:** Approved SPEC-020 and SPEC-021 add a question-led investigation
+  loop and explicit publication-source controls inside the existing Analysis
+  Workbench while preserving the implemented publication UI and a bounded
+  mobile review surface.
+- **Changed requirements:** REQ-005 through REQ-007, REQ-011, NFR-002 through
+  NFR-004, DATA-002, DATA-003, API-001, API-002, UX-001 through UX-003, and
+  UX-005 through UX-007.
+- **Behavioral impact:** The current Analysis shell gains an explicit
+  Investigation selector and the fixed Question, Explore, Compare, Explain,
+  Scope, Findings, Story, Preview, and Export stage rail. Desktop uses the
+  approved three-pane investigation composition, table-first comparisons,
+  evidence matrix, context inspector, exact Scope confirmation, and visible
+  publication-source state. At 768×1024 and 390×844, investigation remains the
+  SPEC-020 bounded review surface: inspection, one relationship decision at a
+  time, safe Run cancellation, and existing publication review; applying or
+  switching publication source is desktop-only. Existing Overview, Sessions,
+  Charts, Race Playback, publication navigation, concise copy, accessibility,
+  feedback, and responsive behavior remain available. The initial entry remains
+  Overview, and no Investigation is created implicitly.
+- **Test impact:** Add stage/navigation, source-label, three-pane, matrix,
+  synchronized selection, focus, stale-write, error, copy, scale, performance,
+  accessibility, 1440×900, 1280×720, 768×1024, and 390×844 action-matrix tests.
+  Existing frontend build, UI regression, package Preview, chart inspection,
+  and publication review evidence remain required.
+- **Human approval reference:** Nelson Jeanrenaud approved SPEC-020, SPEC-021,
+  and the targeted SPEC-003 compatibility amendment in the Codex task
+  conversation on 2026-09-04.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

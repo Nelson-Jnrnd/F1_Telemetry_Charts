@@ -16,6 +16,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from f1_telemetry_charts.analysis.investigations import (
+    AuthorityResolver,
+    InvestigationService,
+)
 from f1_telemetry_charts.analysis.findings import (
     FreshnessLayer,
     PublicationEditorial,
@@ -281,8 +285,69 @@ class ParameterDiagnosticsView(BaseModel):
 
 
 class AnalysisService:
-    def __init__(self, root: Path | str):
+    def __init__(
+        self,
+        root: Path | str,
+        *,
+        investigation_authority_resolver: AuthorityResolver | None = None,
+    ):
         self.root = _resolve_analysis_root(root)
+        self._investigation_authority_resolver = investigation_authority_resolver
+
+    def investigations(self) -> InvestigationService:
+        resolver = self._investigation_authority_resolver
+        if resolver is None:
+            from f1_telemetry_charts.analysis.investigations.execution import (
+                CompositeAuthorityResolver,
+                RunAuthorityResolver,
+            )
+            from f1_telemetry_charts.analysis.investigations.execution_persistence import (
+                ExecutionStore,
+            )
+            from f1_telemetry_charts.analysis.investigations.plan_persistence import (
+                PlanAuthorityResolver,
+                PlanStore,
+            )
+
+            resolver = CompositeAuthorityResolver(
+                (
+                    PlanAuthorityResolver(PlanStore(self.root)),
+                    RunAuthorityResolver(ExecutionStore(self.root)),
+                )
+            )
+        return InvestigationService(
+            self.root,
+            authority_resolver=resolver,
+        )
+
+    def planning(self):
+        """Return the local metadata-only Investigation planning service."""
+        from f1_telemetry_charts.analysis.investigations import PlanningService
+
+        return PlanningService(self.root)
+
+    def execution(self):
+        """Return the local deterministic Investigation execution service."""
+        from f1_telemetry_charts.analysis.investigations import ExecutionService
+
+        return ExecutionService(self.root)
+
+    def evidence(self):
+        """Return the local deterministic Investigation evidence-review service."""
+        from f1_telemetry_charts.analysis.investigations import EvidenceService
+
+        return EvidenceService(self.root)
+
+    def workbench(self):
+        """Return bounded presentation-only Investigation Workbench views."""
+        from f1_telemetry_charts.analysis.investigations import (
+            InvestigationWorkbenchService,
+        )
+
+        return InvestigationWorkbenchService(
+            self.investigations(),
+            dataset_fields=tuple(SessionDataset.model_fields),
+        )
 
     def create(self, name: str = "Untitled Analysis") -> AnalysisWorkspace:
         now = _now()
@@ -626,6 +691,7 @@ class AnalysisService:
         session_id: str,
         *,
         confirm_delete_dependents: bool = False,
+        confirm_break_investigation_references: bool = False,
     ) -> AnalysisWorkspace:
         dependent_charts = [
             chart
@@ -635,6 +701,14 @@ class AnalysisService:
         if dependent_charts and not confirm_delete_dependents:
             names = ", ".join(chart.name for chart in dependent_charts)
             raise ValueError(f"Session has dependent charts: {names}")
+        dependent_investigations = self.investigations().dependent_investigations(
+            "session", session_id
+        )
+        if dependent_investigations and not confirm_break_investigation_references:
+            raise ValueError(
+                "Session is referenced by Investigations: "
+                + ", ".join(dependent_investigations)
+            )
         updated = analysis.model_copy(
             update={
                 "sessions": [
@@ -775,7 +849,21 @@ class AnalysisService:
             )
         )
 
-    def remove_chart(self, analysis: AnalysisWorkspace, chart_id: str) -> AnalysisWorkspace:
+    def remove_chart(
+        self,
+        analysis: AnalysisWorkspace,
+        chart_id: str,
+        *,
+        confirm_break_investigation_references: bool = False,
+    ) -> AnalysisWorkspace:
+        dependent_investigations = self.investigations().dependent_investigations(
+            "chart", chart_id
+        )
+        if dependent_investigations and not confirm_break_investigation_references:
+            raise ValueError(
+                "Chart is referenced by Investigations: "
+                + ", ".join(dependent_investigations)
+            )
         updated = analysis.model_copy(
             update={
                 "charts": [

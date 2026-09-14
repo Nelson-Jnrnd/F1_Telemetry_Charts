@@ -1,0 +1,195 @@
+{
+  "automated_verdict": "passed",
+  "capability_references": [
+    {
+      "capability_fingerprint": "aae5228fc610cefd986c56d549443d4826ad9e185c9488fda0c909b81c7de266",
+      "capability_id": "builtin.qualifying_conditions",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_conditions"
+    },
+    {
+      "capability_fingerprint": "9da5c8a3efe91272fe9aa5e219642909b23b0e6d2fadf5f202d6b26e1437d6cc",
+      "capability_id": "builtin.qualifying_deleted_laps",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_deleted_laps"
+    },
+    {
+      "capability_fingerprint": "aa6112901d9f5bbe77dc06c0bc60aa36878b6dffeb9d9d7c1421096b43b470f2",
+      "capability_id": "builtin.qualifying_interruptions",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_interruptions"
+    },
+    {
+      "capability_fingerprint": "0e201dd621c18fdcf69e85e112a99ba077394c347a731a4aaf4622059efa3b8b",
+      "capability_id": "builtin.qualifying_margin_comparison",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_margin_comparison"
+    },
+    {
+      "capability_fingerprint": "c62e630e74b579ac1a1d70c621142a40be4782aa64ebc26b0d2fa5961191639b",
+      "capability_id": "builtin.qualifying_sector_contribution",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_sector_contribution"
+    },
+    {
+      "capability_fingerprint": "e70726f9c6641d0c13c383e3cee25c888bbd288149b93c6e70451efede02f62b",
+      "capability_id": "builtin.qualifying_segment_classification",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_segment_classification"
+    }
+  ],
+  "capability_registry_fingerprint": "152fec88117be5957f71bba0734109eed89857bb3ae260edbc9aa52fa9dab5e4",
+  "case_id": "2021-belgium-qualifying",
+  "catalogue_fingerprint": "3e54f7314bdfcac277567b4741ddb95667a2a75edad2640cb414865d026a4217",
+  "catalogue_id": "f1-question-catalogue",
+  "catalogue_version": 1,
+  "expected_outcomes": [
+    "wet and interrupted context retained",
+    "sector directions remain separate without theoretical-best substitution"
+  ],
+  "human_analytical_verdict": "accepted",
+  "manifest_fingerprint": "3819917d75283f32fe621667110b20d5d1d939fdfb6046c7f65a31bee5835d7d",
+  "planner_policy_id": "investigation-planner",
+  "planner_policy_version": 1,
+  "result_references": [
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "1a5533b7b44e916b325cde5e11d06b75aa99f2b83373fcce2f638994451d8405",
+      "result_id": "result-5819626b789e93fb9059",
+      "result_schema_version": 1,
+      "result_type": "qualifying_conditions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "3ee7ac90974c68a85ae799d012c186ace07f359c332aae1a644f81f69c17df06",
+      "result_id": "result-25d222201a8669e46a52",
+      "result_schema_version": 1,
+      "result_type": "qualifying_segment_classification"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "adbed62c46066d5a46c28944b7de96cc27c737b98491e04f70e363ae47d3e7ad",
+      "result_id": "result-8f815002b1df6ba14f6b",
+      "result_schema_version": 1,
+      "result_type": "qualifying_interruptions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "aed1d479ed1b2e72178c62144153bd7ca4416f23f47a46ee9a4f4e5b7a59b488",
+      "result_id": "result-765b39c4a8db8682ba22",
+      "result_schema_version": 1,
+      "result_type": "qualifying_sector_contribution"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "cca7cf96657b315c09fc9403f861a95250c4a26b7977181dca0653e192624ba7",
+      "result_id": "result-b173e0ce2b8933566645",
+      "result_schema_version": 1,
+      "result_type": "qualifying_margin_comparison"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "dd144e47fa199c2e728245de024dbfab475bd32cb46c84ed8a0726402f9db9e3",
+      "result_id": "result-e6992034240fb4206924",
+      "result_schema_version": 1,
+      "result_type": "qualifying_deleted_laps"
+    }
+  ],
+  "rule_references": [
+    [
+      "f1.authoritative-fact-match",
+      1,
+      "26af0a88e65376b222ee470ef388a46d6de4ebb4341f38b550c27050fdcfd070"
+    ],
+    [
+      "f1.bounded-delta-direction",
+      1,
+      "a81a24183ba75ca52cfcc716e18f20bd0592aff4a0b020f9709b495cfe7dcb53"
+    ],
+    [
+      "f1.causal-restraint",
+      1,
+      "0b0d8df4cef654ad19b9857fa18dfa4b756a161c2fcbe9728efdac67308e2c4a"
+    ],
+    [
+      "f1.provider-confounder",
+      1,
+      "be635113702e94107fb7f1e9da736f8289dfce0593ac17385063978ea21ed92a"
+    ],
+    [
+      "f1.recorded-context-intersection",
+      1,
+      "bdfb902e9dc23f3622ce74588f9498dfc70217c152da5c9bb4517948cb275049"
+    ],
+    [
+      "f1.required-evidence-insufficient",
+      1,
+      "fefc23c173ea3b48a068b63a52b74bd6c14a470b267912cf012f9208ade138a6"
+    ]
+  ],
+  "schema_version": 1,
+  "selections": [
+    {
+      "confirmed_by": null,
+      "name": "q3_pole_p2_lap_pair",
+      "origin": "deterministic_derivation",
+      "rationale": "Source-owned derivation fixed by the approved qualifying contract.",
+      "value": "official Q3 pole and P2 best laps"
+    }
+  ],
+  "session_label": "2021 Belgium Qualifying",
+  "session_type": "qualifying",
+  "source_artifact": "review-packages/SPEC-011-wet-2021-belgium-qualifying.zip",
+  "source_artifact_sha256": "4719182e6a638ee9f75dbf2a308df236ad1ebfa456f1103f14c981393db32910",
+  "source_snapshot_fingerprint": "5f02906ed31138f0fa85635fa01d0445db415a6403aa3666462b12cf497b3e57",
+  "spec_id": "SPEC-019",
+  "template_references": [
+    [
+      "f1.qualifying.margins-sectors",
+      1,
+      "28c43be65cefc1402ad5717b168272b35bd7e05f9c402bf5c0e4534edf410c33"
+    ]
+  ]
+}

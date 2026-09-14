@@ -1103,6 +1103,37 @@ Implementation has started.
   recommended session-result and session-facts scope in the Codex task
   conversation on 2026-09-02.
 
+### AMEND-005: Add investigations and reversible publication-source resolution
+
+- **Date:** 2026-09-04
+- **Reason:** Approved SPEC-014 through SPEC-021 extend the durable Analysis with
+  additive investigation records, deterministic planning/execution/evidence,
+  the question-led Workbench, and a reversible publication handoff without
+  replacing existing chart-led Analysis behavior.
+- **Changed requirements:** REQ-001 through REQ-003, REQ-015, REQ-016, NFR-003,
+  NFR-004, SEC-001, DATA-001, API-001, API-006, UX-001, UX-004 through UX-006.
+- **Behavioral impact:** One Analysis may contain zero or more Investigations
+  under the additive versioned `investigations/` sidecar while legacy
+  `analysis.json`, snapshots, charts, presets, review, publication, packages,
+  and batch generation retain their current semantics. Opening a legacy
+  Analysis performs no migration or write. In `opt_in`, the existing outline is
+  extended by the approved nine-stage investigation workflow; Overview remains
+  the initial entry and `Start investigation` is explicit. Legacy chart scope
+  and Investigation Scope retain separate publication lanes, with exactly one
+  effective source selected through the stale-safe SPEC-021 sidecar. Applying
+  or switching source never generates downstream content, rewrites legacy
+  state, transfers review, or silently falls back. Setting the local feature to
+  `off` preserves all sidecars/packages read-only and leaves legacy operations
+  unchanged. Existing bounded read-only consumers may inspect effective source
+  identity but gain no new mutation or calculation authority.
+- **Test impact:** Add no-write legacy open, strict-version sidecar, relocation,
+  source isolation, apply/switch concurrency, rollback, effective-view, batch,
+  CLI, API, LLM/read-only-contract, save/load, Preview/Export, and full Analysis
+  regression tests under both `off` and `opt_in`.
+- **Human approval reference:** Nelson Jeanrenaud approved SPEC-021 and the
+  targeted SPEC-004 compatibility amendment in the Codex task conversation on
+  2026-09-04.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

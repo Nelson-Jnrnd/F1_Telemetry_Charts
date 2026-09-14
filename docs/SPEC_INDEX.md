@@ -42,6 +42,24 @@ Terminal alternatives: `Superseded`, `Archived`, `Rejected`.
 | SPEC-011 | Publication-Ready Qualifying Session Reports | Implemented | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/implemented/SPEC-011-publication-ready-qualifying-session-reports.md` |
 | SPEC-012 | Practice and Long-Run Reports | Implemented | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/implemented/SPEC-012-practice-and-long-run-reports.md` |
 | SPEC-013 | Standard Weekend Synthesis | In Implementation | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-013-standard-weekend-synthesis.md` |
+| SPEC-014 | Question-Led Analysis Product and Workflow Contract | Approved | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-014-question-led-analysis-product-workflow.md` |
+| SPEC-015 | Investigation Records and Persistence | In Implementation | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-015-investigation-records-persistence.md` |
+| SPEC-016 | Deterministic Capability Registry, Feasibility, and Planner | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-016-deterministic-capability-registry-planner.md` |
+| SPEC-017 | Deterministic Investigation Execution and Result Reuse | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-017-deterministic-investigation-execution-result-reuse.md` |
+| SPEC-018 | Investigation Evidence Graph, Evaluation, and Human Review | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-018-investigation-evidence-evaluation-human-review.md` |
+| SPEC-019 | F1 Question Catalogue and Initial Analytical Coverage | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-019-f1-question-catalogue-initial-coverage.md` |
+| SPEC-020 | Investigation Workbench UX | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-020-investigation-workbench-ux.md` |
+| SPEC-021 | Publication Integration, Migration, and Rollout | Approved | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-021-publication-integration-migration-rollout.md` |
+
+## Specification programmes
+
+Programme indexes are non-authoritative planning and status material. They do
+not introduce requirements; the individual files under `docs/specs/` remain
+authoritative.
+
+- [Question-Led Analysis Rework Specification Index](reports/QUESTION_LED_ANALYSIS_SPEC_INDEX.md)
+  — the eight-spec deterministic sequence, SPEC-014 through SPEC-021, is
+  approved; first-slice selection and implementation planning remain separate.
 
 Requirement-level implementation and verification evidence was reconciled on
 2026-08-10. `chatbot` is the canonical delivery branch, so a PR or separate

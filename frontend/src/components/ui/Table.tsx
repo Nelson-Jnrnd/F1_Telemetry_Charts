@@ -9,8 +9,8 @@ export function DataTable({ children, className }: { children: ReactNode; classN
   );
 }
 
-export function Th({ children }: { children: ReactNode }) {
-  return <th className="sticky top-0 border-b border-line bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-normal text-muted">{children}</th>;
+export function Th({ children, scope }: { children: ReactNode; scope?: "col" | "row" }) {
+  return <th scope={scope} className="sticky top-0 border-b border-line bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-normal text-muted">{children}</th>;
 }
 
 export function Td({ children, className }: { children: ReactNode; className?: string }) {

@@ -1,0 +1,348 @@
+{
+  "automated_verdict": "passed",
+  "capability_references": [
+    {
+      "capability_fingerprint": "c506ec5dad799db7b21165fc589b27c22b9db047a7dd884b10d699f2b76cec66",
+      "capability_id": "builtin.grid_to_finish_movement",
+      "capability_version": 1,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "grid_to_finish_movement"
+    },
+    {
+      "capability_fingerprint": "0c7d8f19cbe0b9e971891da05e35647e1fb8137a3e3c2ef16574d65d05400178",
+      "capability_id": "builtin.measured_gap_change",
+      "capability_version": 1,
+      "method_id": "shared-retrospective-strategy",
+      "method_version": 1,
+      "policy_id": "strategy-exclusion-policy",
+      "policy_version": 1,
+      "provider_id": "strategy-analysis-service",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "measured_gap_change"
+    },
+    {
+      "capability_fingerprint": "78bbf0704f576482c85f0554f4ec02dbc7b25cffe0ec55b12fb5f396d8e1fe2b",
+      "capability_id": "builtin.measured_pit_cycle_comparison",
+      "capability_version": 1,
+      "method_id": "shared-retrospective-strategy",
+      "method_version": 1,
+      "policy_id": "strategy-exclusion-policy",
+      "policy_version": 1,
+      "provider_id": "strategy-analysis-service",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "measured_pit_cycle_comparison"
+    },
+    {
+      "capability_fingerprint": "83e1115c76da42e77b1799db5b9fccc6d51d7aaef05553abe6c60d676a5bea5b",
+      "capability_id": "builtin.neutralisation_periods",
+      "capability_version": 1,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "neutralisation_periods"
+    },
+    {
+      "capability_fingerprint": "525561ac6db2771b37d4a62403146b24e2fca693ce0ef34e1d7546f431a19ad4",
+      "capability_id": "builtin.observed_pace_evolution",
+      "capability_version": 1,
+      "method_id": "shared-retrospective-strategy",
+      "method_version": 1,
+      "policy_id": "strategy-exclusion-policy",
+      "policy_version": 1,
+      "provider_id": "strategy-analysis-service",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "observed_pace_evolution"
+    },
+    {
+      "capability_fingerprint": "94b60ab14256acfaa5d0ce04a6f5190c43cf92f6e85c5e40c01881e587ec059b",
+      "capability_id": "builtin.pit_stop_sequence",
+      "capability_version": 1,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "pit_stop_sequence"
+    },
+    {
+      "capability_fingerprint": "1aacdf93f1c14c3e3b089311e6d3ac7c5baac25698703eb3c0359556d8f412ea",
+      "capability_id": "builtin.position_change_interval",
+      "capability_version": 2,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "position_change_interval"
+    },
+    {
+      "capability_fingerprint": "91177780b92a65297544dc121bb045ef9f714168da620157752ff83422bad361",
+      "capability_id": "builtin.race_classification",
+      "capability_version": 2,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "race_classification"
+    },
+    {
+      "capability_fingerprint": "e293a23c79d0fac548f82e55891837545ea8be6321794fb62913783d561c1d92",
+      "capability_id": "builtin.retirement_status",
+      "capability_version": 1,
+      "method_id": "recorded-race-chronology",
+      "method_version": 1,
+      "policy_id": "race-publication-session-spine",
+      "policy_version": 1,
+      "provider_id": "race-session-spine",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "retirement_status"
+    },
+    {
+      "capability_fingerprint": "63f97af581e93459d5dab23a26d36239149cdfe41f3ae8b312b5ea319712f65a",
+      "capability_id": "builtin.stint_pace",
+      "capability_version": 1,
+      "method_id": "shared-retrospective-strategy",
+      "method_version": 1,
+      "policy_id": "strategy-exclusion-policy",
+      "policy_version": 1,
+      "provider_id": "strategy-analysis-service",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "stint_pace"
+    },
+    {
+      "capability_fingerprint": "bab265dec3680b4e74e3b9b1de11a6bca8e6ff8fa96dc82ad27aceed9330014e",
+      "capability_id": "builtin.unrestricted_descriptive_distribution",
+      "capability_version": 1,
+      "method_id": "shared-retrospective-strategy",
+      "method_version": 1,
+      "policy_id": "strategy-exclusion-policy",
+      "policy_version": 1,
+      "provider_id": "strategy-analysis-service",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "unrestricted_descriptive_distribution"
+    }
+  ],
+  "capability_registry_fingerprint": "152fec88117be5957f71bba0734109eed89857bb3ae260edbc9aa52fa9dab5e4",
+  "case_id": "2023-bahrain-race",
+  "catalogue_fingerprint": "3e54f7314bdfcac277567b4741ddb95667a2a75edad2640cb414865d026a4217",
+  "catalogue_id": "f1-question-catalogue",
+  "catalogue_version": 1,
+  "expected_outcomes": [
+    "six-result recorded chronology",
+    "available direct-gap change with declared sign and interval",
+    "declared pit-cycle measurement with confounders retained",
+    "independent selected-stint pace and observed evolution"
+  ],
+  "human_analytical_verdict": "accepted",
+  "manifest_fingerprint": "0b0d92683ff9207dee903e79df6b427d846879e67ec3ee74d639115886fa077a",
+  "planner_policy_id": "investigation-planner",
+  "planner_policy_version": 1,
+  "result_references": [
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "bdd01824b3f42280d6e752d88c264eeae7106870141d5d941b1434c13479fb3b",
+      "result_id": "result-dc73f9850c6336e0d38c",
+      "result_schema_version": 1,
+      "result_type": "grid_to_finish_movement"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "a0cfdada6f5608cd44ef4ffcd9702dbc65078cbc7cc9f9f95e70a4eccc5b039e",
+      "result_id": "result-e5008d05fb11c954a97a",
+      "result_schema_version": 1,
+      "result_type": "neutralisation_periods"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "13ff5f6a2d436282c0e6dc7a6a98f528d05294c17c80ff84799c2528fbbbaef6",
+      "result_id": "result-2947c23fbfd42d9bb72d",
+      "result_schema_version": 1,
+      "result_type": "pit_stop_sequence"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "3b0c7e5b6c779525ff40c763de52543e660aa7df4d9855fe99d6b8a0ce5e5167",
+      "result_id": "result-4b10c8abdff3bd785032",
+      "result_schema_version": 1,
+      "result_type": "position_change_interval"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "9bc8aae09a0bd24d03cedb0485baad30c756a1a13397219e1a3a37b74c0e454e",
+      "result_id": "result-e33db98de59f54273931",
+      "result_schema_version": 1,
+      "result_type": "race_classification"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "6de0ebf8f2692c2a1ce715f4996cb29ccd649d37e5c281424dba7ea0a734aa9f",
+      "result_id": "result-6a93f4279640ae057d28",
+      "result_schema_version": 1,
+      "result_type": "retirement_status"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "e4fb4a299c52b5f47de0d5919d08aba12c01749634ee42bf3e296d66c84f03bc",
+      "result_id": "acceptance-result-e4fb4a299c52b5f47de0",
+      "result_schema_version": 1,
+      "result_type": "measured_gap_change"
+    },
+    {
+      "analytical_status": "confounded",
+      "result_fingerprint": "c1d09f6d205c6751774af8951d5651ca98c3cf1200a78f80208d9881ff93d4ae",
+      "result_id": "acceptance-result-c1d09f6d205c6751774a",
+      "result_schema_version": 1,
+      "result_type": "measured_pit_cycle_comparison"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "4ae654427e23fe8fd268abfb6f80eddeea906353012b5efa8701cfccf84e9c1f",
+      "result_id": "acceptance-result-4ae654427e23fe8fd268",
+      "result_schema_version": 1,
+      "result_type": "stint_pace"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "a2d2b69c959114f7f686474f374f9aa7fba006ddd4edd04663babde7baf597eb",
+      "result_id": "acceptance-result-a2d2b69c959114f7f686",
+      "result_schema_version": 1,
+      "result_type": "observed_pace_evolution"
+    }
+  ],
+  "rule_references": [
+    [
+      "f1.authoritative-fact-match",
+      1,
+      "26af0a88e65376b222ee470ef388a46d6de4ebb4341f38b550c27050fdcfd070"
+    ],
+    [
+      "f1.bounded-delta-direction",
+      1,
+      "a81a24183ba75ca52cfcc716e18f20bd0592aff4a0b020f9709b495cfe7dcb53"
+    ],
+    [
+      "f1.causal-restraint",
+      1,
+      "0b0d8df4cef654ad19b9857fa18dfa4b756a161c2fcbe9728efdac67308e2c4a"
+    ],
+    [
+      "f1.descriptive-sample-alignment",
+      1,
+      "bef03b518b8d856d9db20fc7556ec20df7e75e49dd958bf2bd50968130483677"
+    ],
+    [
+      "f1.provider-confounder",
+      1,
+      "be635113702e94107fb7f1e9da736f8289dfce0593ac17385063978ea21ed92a"
+    ],
+    [
+      "f1.recorded-context-intersection",
+      1,
+      "bdfb902e9dc23f3622ce74588f9498dfc70217c152da5c9bb4517948cb275049"
+    ],
+    [
+      "f1.required-evidence-insufficient",
+      1,
+      "fefc23c173ea3b48a068b63a52b74bd6c14a470b267912cf012f9208ade138a6"
+    ]
+  ],
+  "schema_version": 1,
+  "selections": [
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "focal_driver",
+      "origin": "analyst_selection",
+      "rationale": "First driver in the pre-existing canonical Bahrain configuration.",
+      "value": "VER"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "reference_driver",
+      "origin": "analyst_selection",
+      "rationale": "Second driver in the pre-existing canonical Bahrain configuration.",
+      "value": "PER"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "lap_interval",
+      "origin": "analyst_selection",
+      "rationale": "Fixed opening ten-lap interval; selected before inspecting the measured delta.",
+      "value": "1-10"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "focal_stop",
+      "origin": "analyst_selection",
+      "rationale": "First recorded VER stop in source chronology.",
+      "value": "VER Stop 1 (pit-in lap 14)"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "post_stop_window",
+      "origin": "analyst_selection",
+      "rationale": "Approved visible catalogue default, explicitly confirmed.",
+      "value": 3
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "driver_stints",
+      "origin": "analyst_selection",
+      "rationale": "First recorded stint for each confirmed driver.",
+      "value": [
+        "VER:1",
+        "PER:1"
+      ]
+    }
+  ],
+  "session_label": "2023 Bahrain Grand Prix Race",
+  "session_type": "race",
+  "source_artifact": "FastF1 cache-only materialized session: 2023/Bahrain Grand Prix/Race",
+  "source_artifact_sha256": "c78c821ee0e9349fa0d7fba8a92fe5ba1098f9d2976d4220f2000ce78f7ee395",
+  "source_snapshot_fingerprint": "c78c821ee0e9349fa0d7fba8a92fe5ba1098f9d2976d4220f2000ce78f7ee395",
+  "spec_id": "SPEC-019",
+  "template_references": [
+    [
+      "f1.race.recorded-chronology",
+      1,
+      "4fbaf8c97eeff15061b7db4112f9a9b2fbfafc4c4d5225282d8da403be713346"
+    ],
+    [
+      "f1.race.direct-gap-interval",
+      1,
+      "78abaaef145a6997519990271ea45cbb20f2154cab558cf6189c7e59fea31815"
+    ],
+    [
+      "f1.race.pit-cycle-comparison",
+      1,
+      "d9c958504b068a00d8b0fdcf79abf041a031d97e050d3f5cf5becede9e4574e8"
+    ],
+    [
+      "f1.race.stint-pace-evolution",
+      1,
+      "f587a651c307d1bc043810ab1e1b949c3bb6bbe7402ecf9410b27db6cd33d317"
+    ]
+  ]
+}

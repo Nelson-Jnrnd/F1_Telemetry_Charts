@@ -1,0 +1,195 @@
+{
+  "automated_verdict": "passed",
+  "capability_references": [
+    {
+      "capability_fingerprint": "aae5228fc610cefd986c56d549443d4826ad9e185c9488fda0c909b81c7de266",
+      "capability_id": "builtin.qualifying_conditions",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_conditions"
+    },
+    {
+      "capability_fingerprint": "9da5c8a3efe91272fe9aa5e219642909b23b0e6d2fadf5f202d6b26e1437d6cc",
+      "capability_id": "builtin.qualifying_deleted_laps",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_deleted_laps"
+    },
+    {
+      "capability_fingerprint": "aa6112901d9f5bbe77dc06c0bc60aa36878b6dffeb9d9d7c1421096b43b470f2",
+      "capability_id": "builtin.qualifying_interruptions",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_interruptions"
+    },
+    {
+      "capability_fingerprint": "0e201dd621c18fdcf69e85e112a99ba077394c347a731a4aaf4622059efa3b8b",
+      "capability_id": "builtin.qualifying_margin_comparison",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_margin_comparison"
+    },
+    {
+      "capability_fingerprint": "c62e630e74b579ac1a1d70c621142a40be4782aa64ebc26b0d2fa5961191639b",
+      "capability_id": "builtin.qualifying_sector_contribution",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_sector_contribution"
+    },
+    {
+      "capability_fingerprint": "e70726f9c6641d0c13c383e3cee25c888bbd288149b93c6e70451efede02f62b",
+      "capability_id": "builtin.qualifying_segment_classification",
+      "capability_version": 1,
+      "method_id": "qualifying-recorded-result-materialization",
+      "method_version": 1,
+      "policy_id": "standard-qualifying-only",
+      "policy_version": 1,
+      "provider_id": "qualifying-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "qualifying_segment_classification"
+    }
+  ],
+  "capability_registry_fingerprint": "152fec88117be5957f71bba0734109eed89857bb3ae260edbc9aa52fa9dab5e4",
+  "case_id": "2024-bahrain-qualifying",
+  "catalogue_fingerprint": "3e54f7314bdfcac277567b4741ddb95667a2a75edad2640cb414865d026a4217",
+  "catalogue_id": "f1-question-catalogue",
+  "catalogue_version": 1,
+  "expected_outcomes": [
+    "official Q1 Q2 Q3 outcomes and within-segment margins",
+    "comparable reconciled pole-to-P2 Q3 sector contribution"
+  ],
+  "human_analytical_verdict": "accepted",
+  "manifest_fingerprint": "028a803da11ea3423af53ea6ff6cf6932bab1789854da142c3460e4d004bda97",
+  "planner_policy_id": "investigation-planner",
+  "planner_policy_version": 1,
+  "result_references": [
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "44de19350f91cfe813e516a4894a5155c488dad752db7fff037ca25466d5d1f7",
+      "result_id": "result-b174db16927b6b019a3b",
+      "result_schema_version": 1,
+      "result_type": "qualifying_sector_contribution"
+    },
+    {
+      "analytical_status": "partial",
+      "result_fingerprint": "4f426506cf463c1438d0f093b1a43121e1d10008210b7c981f7c93378862f072",
+      "result_id": "result-e830555120d12b67886e",
+      "result_schema_version": 1,
+      "result_type": "qualifying_conditions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "722b4be5d3055ec3dcf66968689bb88baa7e4a37128318953d2516867ca3d013",
+      "result_id": "result-d9b7774ab9e82871daa1",
+      "result_schema_version": 1,
+      "result_type": "qualifying_segment_classification"
+    },
+    {
+      "analytical_status": "unavailable",
+      "result_fingerprint": "7ce1837813d93b4f3a896c5d0a1ac8904fed261135f916d5e32ab2915014f414",
+      "result_id": "result-5f70a4d3219580240b9a",
+      "result_schema_version": 1,
+      "result_type": "qualifying_interruptions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "c70874d80b456f4a2ddf611e7a6f84504b31a3a418cd0e88ed7ac84a0aed5eeb",
+      "result_id": "result-a42776e8a1f59571f33e",
+      "result_schema_version": 1,
+      "result_type": "qualifying_margin_comparison"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "cf2a5709dca524cbf2e995ed88eec305c6e57217bfcb3f65435a39c90185d140",
+      "result_id": "result-a5b7f7ed3d4deb3134f7",
+      "result_schema_version": 1,
+      "result_type": "qualifying_deleted_laps"
+    }
+  ],
+  "rule_references": [
+    [
+      "f1.authoritative-fact-match",
+      1,
+      "26af0a88e65376b222ee470ef388a46d6de4ebb4341f38b550c27050fdcfd070"
+    ],
+    [
+      "f1.bounded-delta-direction",
+      1,
+      "a81a24183ba75ca52cfcc716e18f20bd0592aff4a0b020f9709b495cfe7dcb53"
+    ],
+    [
+      "f1.causal-restraint",
+      1,
+      "0b0d8df4cef654ad19b9857fa18dfa4b756a161c2fcbe9728efdac67308e2c4a"
+    ],
+    [
+      "f1.provider-confounder",
+      1,
+      "be635113702e94107fb7f1e9da736f8289dfce0593ac17385063978ea21ed92a"
+    ],
+    [
+      "f1.recorded-context-intersection",
+      1,
+      "bdfb902e9dc23f3622ce74588f9498dfc70217c152da5c9bb4517948cb275049"
+    ],
+    [
+      "f1.required-evidence-insufficient",
+      1,
+      "fefc23c173ea3b48a068b63a52b74bd6c14a470b267912cf012f9208ade138a6"
+    ]
+  ],
+  "schema_version": 1,
+  "selections": [
+    {
+      "confirmed_by": null,
+      "name": "q3_pole_p2_lap_pair",
+      "origin": "deterministic_derivation",
+      "rationale": "Source-owned derivation fixed by the approved qualifying contract.",
+      "value": "official Q3 pole and P2 best laps"
+    }
+  ],
+  "session_label": "2024 Bahrain Qualifying",
+  "session_type": "qualifying",
+  "source_artifact": "review-packages/SPEC-011-dry-2024-bahrain-qualifying.zip",
+  "source_artifact_sha256": "47ac00e87331c7e8c95f42594fce9969dd466972c2cb4993b93d20ec45dcc3fc",
+  "source_snapshot_fingerprint": "7576bc2313b69aa0e45e4ad6542e16af64205fece2a28fd0b978bc40527f67f9",
+  "spec_id": "SPEC-019",
+  "template_references": [
+    [
+      "f1.qualifying.margins-sectors",
+      1,
+      "28c43be65cefc1402ad5717b168272b35bd7e05f9c402bf5c0e4534edf410c33"
+    ]
+  ]
+}

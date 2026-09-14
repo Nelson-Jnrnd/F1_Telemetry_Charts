@@ -1,0 +1,258 @@
+{
+  "automated_verdict": "passed",
+  "capability_references": [
+    {
+      "capability_fingerprint": "b50e3d1b2e6940aeec91b1ea57c6c2cffaf7e351067a599559f35c2c7a4f39c9",
+      "capability_id": "builtin.practice_conditions",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_conditions"
+    },
+    {
+      "capability_fingerprint": "605242021702db172d5b9fe362c70d6c44082b22a3c041f5cdd43f6eccaf7fbf",
+      "capability_id": "builtin.practice_interruptions",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_interruptions"
+    },
+    {
+      "capability_fingerprint": "628f2944f9bc89f952c3c0145e816da1fd052102e41e22f582f0c9e58ec02bf4",
+      "capability_id": "builtin.practice_long_run_comparison",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_long_run_comparison"
+    },
+    {
+      "capability_fingerprint": "251b69b3db2dbdf5a954449e8969247fde817dbdb6b4aa02f61d70369ca0d2ca",
+      "capability_id": "builtin.practice_long_run_pace",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_long_run_pace"
+    },
+    {
+      "capability_fingerprint": "45d34b03232327d39e96b4c2ec275c298ab7f46768aa225df99fe55c23ca3341",
+      "capability_id": "builtin.practice_observed_pace_evolution",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_observed_pace_evolution"
+    },
+    {
+      "capability_fingerprint": "3f87b77faeb0ee0ed180df7fd8035da3f8dc211f76f7759e981a3946dba824c4",
+      "capability_id": "builtin.practice_run_chronology",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_run_chronology"
+    },
+    {
+      "capability_fingerprint": "483d157981529d7e868cbc9c4df7542be52d58f91036cd72761b43cf113ecbef",
+      "capability_id": "builtin.practice_traffic_context",
+      "capability_version": 1,
+      "method_id": "practice-paired-tyre-age-comparison",
+      "method_version": 1,
+      "policy_id": "practice-representative-run-policy",
+      "policy_version": 1,
+      "provider_id": "practice-result-provider",
+      "provider_version": 1,
+      "result_schema_version": 1,
+      "result_type": "practice_traffic_context"
+    }
+  ],
+  "capability_registry_fingerprint": "152fec88117be5957f71bba0734109eed89857bb3ae260edbc9aa52fa9dab5e4",
+  "case_id": "2023-netherlands-fp2",
+  "catalogue_fingerprint": "3e54f7314bdfcac277567b4741ddb95667a2a75edad2640cb414865d026a4217",
+  "catalogue_id": "f1-question-catalogue",
+  "catalogue_version": 1,
+  "expected_outcomes": [
+    "recorded boundary intersection",
+    "confounded comparison",
+    "no scalar ranking"
+  ],
+  "human_analytical_verdict": "accepted",
+  "manifest_fingerprint": "330ec7c3dc6c0bfb507e400ba924abf830e501c99d21c20ed6b57e7e12ba64d2",
+  "planner_policy_id": "investigation-planner",
+  "planner_policy_version": 1,
+  "result_references": [
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "050f6ac841b4d645225b9cd76d4a1d4b5e9babbe30822fdb8581e4e59787a619",
+      "result_id": "result-7d8253ba85d9d278dec5",
+      "result_schema_version": 1,
+      "result_type": "practice_conditions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "0e1747d4f2668255112589aa4a61c4e3453a34fee48061a895e1ca728dc5a133",
+      "result_id": "result-4367d68ac6f551eafccb",
+      "result_schema_version": 1,
+      "result_type": "practice_observed_pace_evolution"
+    },
+    {
+      "analytical_status": "partial",
+      "result_fingerprint": "24a659930d1cee1b89d65256d11b88f96567b66a43a95799ee394f3bc0edc9c3",
+      "result_id": "result-b842c2d5b8b7f2d52174",
+      "result_schema_version": 1,
+      "result_type": "practice_run_chronology"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "499ad7c72295f1d3318ff6c9ba6dd68c2f509ef88eaafd97240808d286113d18",
+      "result_id": "result-4d2ffecd076b9febf519",
+      "result_schema_version": 1,
+      "result_type": "practice_observed_pace_evolution"
+    },
+    {
+      "analytical_status": "confounded",
+      "result_fingerprint": "4b62aece6373ff87b182a742a9edb1646ec4e56a52ccc374348271a1a002e890",
+      "result_id": "result-6bd25406de3a067a5e96",
+      "result_schema_version": 1,
+      "result_type": "practice_long_run_comparison"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "76919c875cbbe72a6c7bd27d1c02389a156926313a7c2dafa3f8cb030b793fc1",
+      "result_id": "result-48265245a3bcfb25dff4",
+      "result_schema_version": 1,
+      "result_type": "practice_long_run_pace"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "9983f8972834b2b32cf5a61381387ed17014356375dbad95ebb3873dd7da9283",
+      "result_id": "result-9992d9ec2585ea9339a5",
+      "result_schema_version": 1,
+      "result_type": "practice_interruptions"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "9c1c2a1e1782b3e6140f569022860f833dde1567d97b284fc63881b4a0267e02",
+      "result_id": "result-9b992bdde1f5a74cdd65",
+      "result_schema_version": 1,
+      "result_type": "practice_observed_pace_evolution"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "9ffa6ee9d1b0cf1f6568f292eca09b65c629b9e84e274d897b5a86beba805c3c",
+      "result_id": "result-b1a340103bcb5de31453",
+      "result_schema_version": 1,
+      "result_type": "practice_observed_pace_evolution"
+    },
+    {
+      "analytical_status": "available",
+      "result_fingerprint": "c50b23a697769e617e45e180581e292a96c0d12956ba7b7def28068ed0cf69bc",
+      "result_id": "result-419817f1d120e86229ed",
+      "result_schema_version": 1,
+      "result_type": "practice_long_run_pace"
+    }
+  ],
+  "rule_references": [
+    [
+      "f1.bounded-delta-direction",
+      1,
+      "a81a24183ba75ca52cfcc716e18f20bd0592aff4a0b020f9709b495cfe7dcb53"
+    ],
+    [
+      "f1.causal-restraint",
+      1,
+      "0b0d8df4cef654ad19b9857fa18dfa4b756a161c2fcbe9728efdac67308e2c4a"
+    ],
+    [
+      "f1.descriptive-sample-alignment",
+      1,
+      "bef03b518b8d856d9db20fc7556ec20df7e75e49dd958bf2bd50968130483677"
+    ],
+    [
+      "f1.provider-confounder",
+      1,
+      "be635113702e94107fb7f1e9da736f8289dfce0593ac17385063978ea21ed92a"
+    ],
+    [
+      "f1.recorded-context-intersection",
+      1,
+      "bdfb902e9dc23f3622ce74588f9498dfc70217c152da5c9bb4517948cb275049"
+    ],
+    [
+      "f1.required-evidence-insufficient",
+      1,
+      "fefc23c173ea3b48a068b63a52b74bd6c14a470b267912cf012f9208ade138a6"
+    ]
+  ],
+  "schema_version": 1,
+  "selections": [
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "focal_driver",
+      "origin": "analyst_selection",
+      "rationale": "Confirmed from neutral source-chronology candidate inspection.",
+      "value": "GAS"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "reference_driver",
+      "origin": "analyst_selection",
+      "rationale": "Confirmed from neutral source-chronology candidate inspection.",
+      "value": "OCO"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "focal_run",
+      "origin": "analyst_selection",
+      "rationale": "Confirmed exact GAS Run 3 identity.",
+      "value": "practice-run-78eced9f43e8a0ad6cb6"
+    },
+    {
+      "confirmed_by": "Nelson Jeanrenaud",
+      "name": "reference_run",
+      "origin": "analyst_selection",
+      "rationale": "Confirmed exact OCO Run 3 identity.",
+      "value": "practice-run-4fac8d278f50bc836094"
+    }
+  ],
+  "session_label": "2023 Netherlands FP2",
+  "session_type": "practice",
+  "source_artifact": "review-packages/SPEC-012-interrupted-2023-netherlands-fp2.zip",
+  "source_artifact_sha256": "812273e1a73306ca96d30843365eac1213454237a177d7e35b748f3fec3b92d9",
+  "source_snapshot_fingerprint": "4f918179557512e32a4e11e9ffcb730678ce8d21ec2a83b8bdd163efda6d4094",
+  "spec_id": "SPEC-019",
+  "template_references": [
+    [
+      "f1.practice.matched-long-runs",
+      1,
+      "a4cc78038bfaa80efa95ab29b7fad7e2987d22156bde588f0d9e778bcd31f163"
+    ]
+  ]
+}

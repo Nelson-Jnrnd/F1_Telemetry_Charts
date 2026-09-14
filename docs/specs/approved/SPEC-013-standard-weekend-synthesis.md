@@ -1007,6 +1007,37 @@ acceptance evidence; fixture identity does not change product behavior.
 - **Human approval reference:** Nelson Jeanrenaud approved the review feedback
   and direct implementation in the Codex task conversation on 2026-08-27.
 
+### AMEND-002: Consume each session's active accepted publication lane
+
+- **Date:** 2026-09-04
+- **Reason:** Approved SPEC-021 allows a session publication to use either the
+  existing generated-chart scope or one explicitly applied Investigation Scope
+  while retaining exactly one active source for that session.
+- **Changed requirements:** REQ-002 through REQ-005, REQ-012 through REQ-016,
+  NFR-001, NFR-003, NFR-004, SEC-001, SEC-002, DATA-001, DATA-002, API-001,
+  API-002, UX-001, UX-002, and UX-004.
+- **Behavioral impact:** Standard Weekend synthesis continues to consume only
+  current, accepted, publication-ready session claims. Each source-session
+  inventory entry additionally records `legacy_chart_scope` or
+  `investigation_scope`, the exact active publication-source revision, evidence
+  fingerprint, review fingerprint, and package identity. Different sessions in
+  one weekend may use different lanes, but a single session's lanes are never
+  mixed. Applying or switching a session source, or changing dependent review,
+  stales exact dependent weekend state without recomputing session analytics or
+  changing unrelated sessions. Weekend composition never reads raw Question,
+  Plan, Run, graph, Scope, Hypothesis, Annotation, relationship, or Evaluation
+  records and retains every standard-weekend, chronology, non-causality,
+  conflict, figure, readiness, Preview/Export, local-operation, and Sprint
+  exclusion rule in this specification.
+- **Test impact:** Add all-legacy, mixed-lane-across-sessions, and all-applicable-
+  investigation source inventories to the dry, disrupted, and mixed-condition
+  weekend fixtures; verify active-source traceability, dependency isolation,
+  source-switch freshness, package relocation, no raw-Investigation dependency,
+  no session recomputation, and existing responsive publication behavior.
+- **Human approval reference:** Nelson Jeanrenaud approved SPEC-021 and the
+  targeted SPEC-013 compatibility amendment in the Codex task conversation on
+  2026-09-04.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.
