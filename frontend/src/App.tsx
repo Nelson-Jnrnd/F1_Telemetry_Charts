@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import * as api from "./api";
 import { AppShell, type SidebarRenderer } from "./components/AppShell";
 import { ChartLightbox } from "./components/ChartLightbox";
@@ -6,48 +6,19 @@ import { DetailPanel } from "./components/DetailPanel";
 import { ToastRegion, type AppToast } from "./components/ui/Toast";
 import { AnalysisWorkbenchPage } from "./pages/AnalysisWorkbenchPage";
 import { PluginsPage } from "./pages/PluginsPage";
-import { RunHistoryPage } from "./pages/RunHistoryPage";
-import type {
-  Artifact,
-  HistoryItem,
-  Page,
-  PluginStatus,
-  SelectedDetail
-} from "./types";
+import { ReportsPage } from "./pages/ReportsPage";
+import type { Artifact, Page, PluginStatus, SelectedDetail } from "./types";
 
 export function App() {
-  const [page, setPage] = useState<Page>("workbench");
+  const [page, setPage] = useState<Page>("reports");
   const [selected, setSelected] = useState<SelectedDetail | null>(null);
-  const [overlayArtifact, setOverlayArtifact] = useState<Artifact | null>(null);
-  const [overlayAssetBase, setOverlayAssetBase] = useState("/api/package/assets");
+  const [overlay, setOverlay] = useState<{ artifact: Artifact; assetBase: string } | null>(null);
   const [plugins, setPlugins] = useState<PluginStatus[]>([]);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
   const [toasts, setToasts] = useState<AppToast[]>([]);
   const [workbenchSidebar, setWorkbenchSidebar] = useState<SidebarRenderer | null>(null);
 
-  useEffect(() => {
-    refreshHistory();
-  }, []);
-
   function notify(title: string, description?: string, tone: AppToast["tone"] = "info") {
     setToasts((current) => [...current, { id: Date.now() + Math.random(), title, description, tone }]);
-  }
-
-  async function refreshHistory() {
-    setHistoryLoading(true);
-    try {
-      setHistory(await api.getHistory());
-    } catch {
-      setHistory([]);
-    } finally {
-      setHistoryLoading(false);
-    }
-  }
-
-  function openOverlayArtifact(artifact: Artifact, assetBase = "/api/package/assets") {
-    setOverlayAssetBase(assetBase);
-    setOverlayArtifact(artifact);
   }
 
   const registerWorkbenchSidebar = useCallback((renderer: SidebarRenderer | null) => {
@@ -64,31 +35,25 @@ export function App() {
     }
   }
 
-  async function clearHistory() {
-    try {
-      await api.clearHistory();
-      await refreshHistory();
-      notify("History cleared", "Package and config files were not deleted.", "success");
-    } catch (error) {
-      notify("History clear failed", error instanceof Error ? error.message : String(error), "error");
-    }
-  }
-
   return (
     <>
       <AppShell
         page={page}
         setPage={setPage}
         sidebarContent={page === "workbench" ? workbenchSidebar : null}
-        detail={page === "workbench" ? undefined : <DetailPanel selected={selected} />}
+        detail={page === "plugins" ? <DetailPanel selected={selected} /> : undefined}
       >
+        {page === "reports" && <ReportsPage />}
         {page === "workbench" && (
-          <AnalysisWorkbenchPage notify={notify} openArtifact={openOverlayArtifact} refreshHistory={refreshHistory} setSidebarContent={registerWorkbenchSidebar} />
+          <AnalysisWorkbenchPage
+            notify={notify}
+            openArtifact={(artifact, assetBase) => setOverlay({ artifact, assetBase })}
+            setSidebarContent={registerWorkbenchSidebar}
+          />
         )}
         {page === "plugins" && <PluginsPage plugins={plugins} validatePlugins={validatePlugins} setSelected={setSelected} />}
-        {page === "history" && <RunHistoryPage history={history} historyLoading={historyLoading} clearHistory={clearHistory} setSelected={setSelected} />}
       </AppShell>
-      <ChartLightbox artifact={overlayArtifact} assetBase={overlayAssetBase} onOpenChange={(open) => !open && setOverlayArtifact(null)} />
+      <ChartLightbox artifact={overlay?.artifact ?? null} assetBase={overlay?.assetBase ?? ""} onOpenChange={(open) => !open && setOverlay(null)} />
       <ToastRegion toasts={toasts} dismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
     </>
   );
