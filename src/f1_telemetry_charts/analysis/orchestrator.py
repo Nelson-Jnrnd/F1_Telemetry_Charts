@@ -9,13 +9,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from f1_telemetry_charts.analysis.engine import extract_observations
 from f1_telemetry_charts.analysis.manifest import (
     ArtifactManifest,
     ChartArtifactEntry,
     RecipeRunEntry,
 )
-from f1_telemetry_charts.analysis.report import write_report_package
 from f1_telemetry_charts.charts.renderers import MatplotlibRenderer
 from f1_telemetry_charts.config.models import ProjectConfig
 from f1_telemetry_charts.data import SessionQuery
@@ -29,9 +27,6 @@ class AnalysisResult(BaseModel):
     status: str
     output_dir: Path
     manifest_path: Path
-    observations_path: Path | None = None
-    review_path: Path | None = None
-    markdown_path: Path | None = None
     manifest: ArtifactManifest
 
 
@@ -116,32 +111,11 @@ def run_analysis(config: ProjectConfig) -> AnalysisResult:
         errors=errors,
     )
 
-    observations_path = None
-    review_path = None
-    markdown_path = None
-    if artifacts:
-        observations = extract_observations(dataset, artifacts)
-        report_paths = write_report_package(output_dir, manifest, observations)
-        observations_path = report_paths.observations_path
-        review_path = report_paths.review_path
-        markdown_path = report_paths.markdown_path
-        manifest = manifest.model_copy(
-            update={
-                "observations_path": _relative_path(observations_path, output_dir),
-                "review_path": _relative_path(review_path, output_dir),
-                "markdown_path": _relative_path(markdown_path, output_dir),
-            },
-            deep=True,
-        )
-
     manifest.write(manifest_path)
     return AnalysisResult(
         status=status,
         output_dir=output_dir,
         manifest_path=manifest_path,
-        observations_path=observations_path,
-        review_path=review_path,
-        markdown_path=markdown_path,
         manifest=manifest,
     )
 

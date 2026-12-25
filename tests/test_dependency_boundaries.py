@@ -30,86 +30,16 @@ class DependencyBoundaryTests(unittest.TestCase):
         self.assertFalse(payload["fastapi"])
         self.assertFalse(payload["ui"])
 
-    def test_weekend_composer_does_not_import_source_data_or_analytics(self) -> None:
-        source = Path("src/f1_telemetry_charts/analysis/weekend.py").read_text(encoding="utf-8")
-        imports = {
-            node.module
-            for node in ast.walk(ast.parse(source))
-            if isinstance(node, ast.ImportFrom) and node.module
-        }
-        forbidden = {
-            value
-            for value in imports
-            if value.startswith("f1_telemetry_charts.data")
-            or value.startswith("f1_telemetry_charts.recipes")
-            or value in {
-                "f1_telemetry_charts.analysis.practice",
-                "f1_telemetry_charts.analysis.qualifying",
-                "f1_telemetry_charts.analysis.publication",
-            }
-        }
-        self.assertEqual(set(), forbidden)
-
-    def test_investigation_core_does_not_import_ui_llm_data_or_recipes(self) -> None:
-        root = Path("src/f1_telemetry_charts/analysis/investigations")
+    def test_session_report_does_not_import_ui_network_or_language_model_code(self) -> None:
         imports: set[str] = set()
-        for path in root.glob("*.py"):
-            source = path.read_text(encoding="utf-8")
-            imports.update(
-                node.module
-                for node in ast.walk(ast.parse(source))
-                if isinstance(node, ast.ImportFrom) and node.module
-            )
-        forbidden_prefixes = (
-            "fastapi",
-            "f1_telemetry_charts.ui",
-            "f1_telemetry_charts.llm",
-            "f1_telemetry_charts.data",
-            "f1_telemetry_charts.recipes",
-        )
-        self.assertEqual(
-            set(),
-            {value for value in imports if value.startswith(forbidden_prefixes)},
-        )
-
-    def test_planning_does_not_import_network_fastf1_ui_llm_or_renderers(self) -> None:
-        root = Path("src/f1_telemetry_charts/analysis/investigations")
-        imports: set[str] = set()
-        for name in (
-            "planning_models.py",
-            "capabilities.py",
-            "planner.py",
-            "plan_persistence.py",
-        ):
-            source = (root / name).read_text(encoding="utf-8")
-            tree = ast.parse(source)
-            imports.update(
-                node.module
-                for node in ast.walk(tree)
-                if isinstance(node, ast.ImportFrom) and node.module
-            )
-            imports.update(
-                alias.name
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Import)
-                for alias in node.names
-            )
-        forbidden_prefixes = (
-            "fastf1",
-            "requests",
-            "httpx",
-            "fastapi",
-            "f1_telemetry_charts.ui",
-            "f1_telemetry_charts.llm",
-            "f1_telemetry_charts.recipes",
-            "f1_telemetry_charts.renderers",
-            "f1_telemetry_charts.data",
-        )
-        self.assertEqual(
-            set(),
-            {value for value in imports if value.startswith(forbidden_prefixes)},
-        )
-
+        for path in Path("src/f1_telemetry_charts/session_report").glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    imports.add(node.module)
+                elif isinstance(node, ast.Import):
+                    imports.update(alias.name for alias in node.names)
+        forbidden = ("fastapi", "requests", "f1_telemetry_charts.ui", "f1_telemetry_charts.llm")
+        self.assertEqual(set(), {name for name in imports if name.startswith(forbidden)})
 
 if __name__ == "__main__":
     unittest.main()

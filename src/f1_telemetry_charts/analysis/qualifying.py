@@ -11,7 +11,7 @@ from math import hypot
 from statistics import median
 from typing import Any, Literal
 
-from f1_telemetry_charts.analysis.findings import (
+from f1_telemetry_charts.analysis.results import (
     AnalyticalResultRecord,
     MeasurementCategory,
     canonical_fingerprint,

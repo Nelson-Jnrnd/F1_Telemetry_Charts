@@ -17,7 +17,7 @@ from f1_telemetry_charts.config.validation import (
 )
 
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "2.0"
 
 
 def generate_charts(request_json: dict[str, Any]) -> dict[str, Any]:
@@ -50,9 +50,6 @@ def generate_charts(request_json: dict[str, Any]) -> dict[str, Any]:
         "status": result.status,
         "run_id": result.manifest.run_id,
         "manifest_path": result.manifest_path.name,
-        "observations_path": result.manifest.observations_path,
-        "review_path": result.manifest.review_path,
-        "markdown_path": result.manifest.markdown_path,
         "artifacts": [
             {
                 "artifact_id": artifact.artifact_id,
@@ -147,7 +144,6 @@ def inspect_analysis(request_json: dict[str, Any]) -> dict[str, Any]:
         track_map_summaries = _track_map_summaries(service, analysis)
         playback_summaries = _playback_summaries(service, analysis)
         strategy_summaries = _strategy_summaries(service, analysis)
-        report_summary = _report_summary(analysis)
     except Exception as exc:
         return {
             "contract_version": CONTRACT_VERSION,
@@ -157,9 +153,7 @@ def inspect_analysis(request_json: dict[str, Any]) -> dict[str, Any]:
     return {
         "contract_version": CONTRACT_VERSION,
         "status": "succeeded",
-        "analysis": view.analysis.model_dump(
-            mode="json", exclude={"report_content", "report_reviews"}
-        ),
+        "analysis": view.analysis.model_dump(mode="json"),
         "chart_instances": [
             chart.model_dump(mode="json") for chart in view.analysis.charts
         ],
@@ -181,7 +175,6 @@ def inspect_analysis(request_json: dict[str, Any]) -> dict[str, Any]:
         "track_map_summaries": track_map_summaries,
         "playback_summaries": playback_summaries,
         "strategy_summaries": strategy_summaries,
-        "report_summary": report_summary,
     }
 
 
@@ -373,87 +366,6 @@ def _strategy_summaries(service: AnalysisService, analysis: Any) -> list[dict[st
                 ]
         summaries.append(summary)
     return summaries
-
-
-def _report_summary(analysis: Any, *, maximum_items: int = 100) -> dict[str, Any] | None:
-    """Return bounded, read-only report facts without raw analytical payloads."""
-
-    content = analysis.report_content
-    if content is None:
-        return None
-    claims = [*content.findings, *content.conclusions][:maximum_items]
-    assessments = content.assessments[:maximum_items]
-    results = content.results[:maximum_items]
-    return {
-        "schema_version": content.schema_version,
-        "target_session_id": content.target_session_id,
-        "evidence_fingerprint": content.evidence_fingerprint,
-        "freshness": analysis.report_freshness.model_dump(mode="json"),
-        "publication": {
-            "readiness": content.publication_readiness.model_dump(mode="json"),
-            "policy": (
-                {
-                    "policy_id": content.publication_plan.policy_id,
-                    "policy_version": content.publication_plan.policy_version,
-                    "section_order": content.publication_plan.section_order,
-                    "selected_claim_count": len(
-                        [item for item in content.publication_plan.claims if item.included]
-                    ),
-                    "selected_chart_count": len(
-                        [item for item in content.publication_plan.charts if item.included]
-                    ),
-                }
-                if content.publication_plan is not None
-                else None
-            ),
-            "editorial_fields_present": {
-                "headline": bool(content.publication_editorial.headline.value.strip()),
-                "standfirst": bool(content.publication_editorial.standfirst.value.strip()),
-                "conclusion": bool(content.publication_editorial.conclusion.value.strip()),
-            },
-        },
-        "truncated": (
-            len(content.findings) + len(content.conclusions) > maximum_items
-            or len(content.assessments) > maximum_items
-            or len(content.results) > maximum_items
-        ),
-        "results": [
-            {
-                "result_id": item.result_id,
-                "result_type": item.result_type,
-                "analytical_status": item.analytical_status,
-                "measurement_category": item.measurement_category,
-                "coverage": item.coverage,
-                "quality": item.quality,
-                "limitations": item.limitations,
-                "result_fingerprint": item.result_fingerprint,
-            }
-            for item in results
-        ],
-        "assessments": [
-            {
-                "assessment_id": item.assessment_id,
-                "result_type": item.result_type,
-                "report_disposition": item.report_disposition,
-                "reasons": item.reasons,
-                "finding_ids": item.finding_ids,
-            }
-            for item in assessments
-        ],
-        "claims": [
-            {
-                "finding_id": item.finding_id,
-                "finding_kind": item.finding_kind,
-                "finding_type": item.finding_type,
-                "text": item.text,
-                "confidence": item.confidence,
-                "comparison_basis": item.comparison_basis,
-                "limitations": item.limitations,
-                "evidence_fingerprint": item.evidence_fingerprint,
-            }
-            for item in claims
-        ],
-    }
 
 
 def _load_request_config(request_json: dict[str, Any]):

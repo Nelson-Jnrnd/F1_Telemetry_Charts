@@ -47,6 +47,9 @@ class DriverMetadata(BaseModel):
     classification_position: int | None = Field(default=None, ge=1)
     grid_position: int | None = Field(default=None, ge=0)
     result_status: str | None = None
+    classified_position: str | None = None
+    points: float | None = None
+    gap_to_winner_seconds: float | None = Field(default=None, ge=0)
 
 
 class StyleColor(BaseModel):
@@ -91,6 +94,7 @@ class LapRecord(BaseModel):
     sector_2_time_seconds: float | None = None
     sector_3_time_seconds: float | None = None
     track_status: str | None = None
+    speed_trap_kph: float | None = Field(default=None, ge=0)
 
 
 class TelemetrySample(BaseModel):
@@ -219,6 +223,18 @@ class SessionStatusRecord(BaseModel):
     status: str = Field(min_length=1)
 
 
+class RaceControlMessage(BaseModel):
+    """One race control message, as published by the source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1)
+    category: str | None = None
+    flag: str | None = None
+    lap_number: int | None = None
+    driver_number: str | None = None
+
+
 class QualifyingClassificationEntry(BaseModel):
     """One source-recorded official entry within a qualifying segment."""
 
@@ -283,6 +299,7 @@ class SessionDataset(BaseModel):
     timing_app: list[TimingAppRecord] = Field(default_factory=list)
     weather: list[WeatherSample] = Field(default_factory=list)
     session_status: list[SessionStatusRecord] = Field(default_factory=list)
+    race_control: list[RaceControlMessage] = Field(default_factory=list)
     qualifying_segments: list[QualifyingSegmentClassification] = Field(default_factory=list)
     practice_classification: list[PracticeClassificationEntry] = Field(default_factory=list)
     style: SessionStyleMetadata = Field(default_factory=SessionStyleMetadata)

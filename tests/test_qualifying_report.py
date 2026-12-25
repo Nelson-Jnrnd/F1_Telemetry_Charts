@@ -2,13 +2,6 @@ from __future__ import annotations
 
 import unittest
 
-from f1_telemetry_charts.analysis.findings import ResultSource, build_report_content
-from f1_telemetry_charts.analysis.publication import (
-    QUALIFYING_PUBLICATION_SECTION_ORDER,
-    evaluate_readiness,
-    propose_publication_plan,
-    validate_publication_plan,
-)
 from f1_telemetry_charts.analysis.qualifying import (
     QUALIFYING_RESULT_TYPES,
     materialize_qualifying_results,
@@ -122,10 +115,6 @@ class QualifyingReportTests(unittest.TestCase):
         result = next(item for item in materialize_qualifying_results("conflict", dataset) if item.result_type == "qualifying_segment_classification")
         self.assertEqual(result.analytical_status, "source_conflict")
         self.assertIn("conflicts", result.limitations[-1])
-        content = build_report_content("conflict", [], materialize_qualifying_results("conflict", dataset))
-        plan = propose_publication_plan(content)
-        classification_claim_ids = {claim.finding_id for claim in content.findings if claim.finding_type == "qualifying_segment_classification"}
-        self.assertFalse(any(item.finding_id in classification_claim_ids for item in plan.claims))
 
     def test_sector_reconciliation_and_condition_comparability(self) -> None:
         dry = {item.result_type: item for item in materialize_qualifying_results("dry", qualifying_dataset())}
@@ -165,116 +154,19 @@ class QualifyingReportTests(unittest.TestCase):
             "BBB gained 0.257 seconds in S1; AAA recovered 0.269 seconds in S2 and another 0.309 seconds in S3 to take pole by 0.321 seconds.",
         )
 
-    def test_deletion_integrity_conflict_blocks_readiness(self) -> None:
+    def test_deletion_integrity_conflict_is_reported(self) -> None:
         dataset = qualifying_dataset()
         dataset.qualifying_segments[1].entries[0].time_seconds = 89.6
         results = materialize_qualifying_results("deletion-conflict", dataset)
         deleted = next(item for item in results if item.result_type == "qualifying_deleted_laps")
         self.assertEqual(deleted.analytical_status, "source_conflict")
         self.assertIn("faster than the official segment best", deleted.payload["integrity_conflicts"][0]["reason"])
-        content = build_report_content("deletion-conflict", [], results)
-        plan = propose_publication_plan(content)
-        content = content.model_copy(update={"publication_plan": plan}, deep=True)
-        readiness = evaluate_readiness(content, [], evidence_current=True, review_current=False, publication_current=False, export_current=False, package_integrity=True)
-        self.assertFalse(readiness.checks["deleted_lap_integrity"])
-
-    def test_material_conditions_and_interruption_define_session_context(self) -> None:
-        dataset = qualifying_dataset(wet=True, interrupted=True)
-        dataset.laps[0].compound = "WET"
-        content = build_report_content("wet-interrupted", [], materialize_qualifying_results("wet-interrupted", dataset))
-        conclusions = [item for item in content.conclusions if item.finding_type == "qualifying-session-context"]
-        self.assertEqual(len(conclusions), 1)
-        self.assertIn("Conditions and stoppages defined", conclusions[0].text)
 
     def test_context_results_are_independent_and_optional(self) -> None:
         dry = {item.result_type: item for item in materialize_qualifying_results("same", qualifying_dataset())}
         interrupted = {item.result_type: item for item in materialize_qualifying_results("same", qualifying_dataset(interrupted=True))}
         self.assertNotEqual(dry["qualifying_interruptions"].result_fingerprint, interrupted["qualifying_interruptions"].result_fingerprint)
         self.assertEqual(dry["qualifying_deleted_laps"].result_fingerprint, interrupted["qualifying_deleted_laps"].result_fingerprint)
-
-    def test_existing_authority_selects_qualifying_structure(self) -> None:
-        content = build_report_content("session-q", [], materialize_qualifying_results("session-q", qualifying_dataset()))
-        self.assertEqual(len(content.results), 9)
-        self.assertEqual(len(content.assessments), 9)
-        self.assertTrue(any(section.section_id == "qualifying_unfolded" and section.items for section in content.plan.sections))
-        plan = propose_publication_plan(content)
-        self.assertEqual(plan.policy_id, "qualifying-publication-selection")
-        self.assertEqual(plan.section_order, QUALIFYING_PUBLICATION_SECTION_ORDER)
-        self.assertLessEqual(len(plan.charts), 3)
-        claims = {claim.finding_id: claim for claim in [*content.findings, *content.conclusions]}
-        summaries = [item.summary_reference for item in plan.claims if item.summary_reference]
-        self.assertTrue(summaries)
-        self.assertTrue(all(summary == claims[item.finding_id].text for item in plan.claims if (summary := item.summary_reference)))
-        self.assertNotIn("Official Q1/Q2/Q3 outcome", summaries)
-        self.assertNotIn("Pole and advancement margins", summaries)
-        validate_publication_plan(content, plan)
-        content = content.model_copy(update={"publication_plan": plan}, deep=True)
-        readiness = evaluate_readiness(content, [], evidence_current=True, review_current=False, publication_current=False, export_current=False, package_integrity=True)
-        self.assertFalse(readiness.ready)
-        self.assertTrue(readiness.checks["official_qualifying_outcome_current"])
-
-    def test_chart_reference_attaches_without_duplicate_result(self) -> None:
-        source = ResultSource(target_session_id="session-q", chart_instance_id="chart-margin", image_path="charts/margin.png", metadata_path="charts/margin.json", metadata={"result_kind": "qualifying_margin_comparison", "result_reference_only": True})
-        content = build_report_content("session-q", [source], materialize_qualifying_results("session-q", qualifying_dataset()))
-        margins = [result for result in content.results if result.result_type == "qualifying_margin_comparison"]
-        self.assertEqual(len(margins), 1)
-        self.assertEqual(margins[0].chart_evidence[0].chart_instance_id, "chart-margin")
-        plan = propose_publication_plan(content)
-        self.assertNotIn("chart-margin", [chart.chart_instance_id for chart in plan.charts])
-
-    def test_chart_scope_excludes_unselected_qualifying_findings(self) -> None:
-        source = ResultSource(
-            target_session_id="session-q",
-            chart_instance_id="chart-margin",
-            metadata={
-                "result_kind": "qualifying_margin_comparison",
-                "result_reference_only": True,
-            },
-        )
-        content = build_report_content(
-            "session-q",
-            [source],
-            materialize_qualifying_results("session-q", qualifying_dataset()),
-            foundational_result_types={
-                "qualifying_segment_classification",
-                "qualifying_conditions",
-                "qualifying_deleted_laps",
-                "qualifying_interruptions",
-            },
-        )
-
-        self.assertEqual(
-            {result.result_type for result in content.results},
-            {
-                "qualifying_segment_classification",
-                "qualifying_conditions",
-                "qualifying_deleted_laps",
-                "qualifying_interruptions",
-                "qualifying_margin_comparison",
-            },
-        )
-        self.assertTrue(content.findings)
-        self.assertEqual(
-            {finding.result_ids[0] for finding in content.findings},
-            {
-                link.result_id
-                for link in content.evidence_scope.result_links
-                if link.role == "narrative"
-            },
-        )
-        self.assertEqual(
-            {
-                link.result_type
-                for link in content.evidence_scope.result_links
-                if link.role == "foundational"
-            },
-            {
-                "qualifying_segment_classification",
-                "qualifying_conditions",
-                "qualifying_deleted_laps",
-                "qualifying_interruptions",
-            },
-        )
 
     def test_three_purposeful_chart_contracts(self) -> None:
         dataset = qualifying_dataset(interrupted=True)

@@ -17,7 +17,7 @@ echo Starting F1 Telemetry Charts...
 echo Close this window or press Ctrl+C to stop the application.
 echo.
 
-".venv\Scripts\python.exe" -m f1_telemetry_charts preview %*
+".venv\Scripts\python.exe" -m f1_telemetry_charts app %*
 goto :finished
 
 :finished

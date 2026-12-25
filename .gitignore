@@ -15,3 +15,4 @@ venv/
 .cache/
 runs/
 analyses/
+/reports/
