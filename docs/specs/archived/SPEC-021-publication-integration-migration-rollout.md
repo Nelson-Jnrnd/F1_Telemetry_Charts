@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-021
 title: Publication Integration, Migration, and Rollout
-status: Approved
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -23,7 +23,7 @@ affected_interfaces:
   - portable package manifest and evidence sidecar
   - local application configuration
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-002
   - SPEC-003

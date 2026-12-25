@@ -1388,6 +1388,19 @@ Closeout verification update 2026-08-04:
   and the targeted SPEC-003 compatibility amendment in the Codex task
   conversation on 2026-09-04.
 
+### AMEND-010
+
+- **Date:** 2026-12-25
+- **Reason:** SPEC-022 replaces the report workflow with one-step session reports.
+- **Changed requirements:** Every requirement about the removed parts below.
+- **Behavioral impact:** The investigation, publication and Run History screens
+  are removed. The application opens on the SPEC-022 Reports page, and the main
+  navigation is also available on small screens. AMEND-009 no longer applies.
+- **Test impact:** Tests of the removed parts are removed. SPEC-022 lists the new
+  tests.
+- **Human approval reference:** Pending. Merging the SPEC-022 pull request
+  approves this amendment.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

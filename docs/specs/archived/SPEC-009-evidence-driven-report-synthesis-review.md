@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-009
 title: Evidence-Driven Report Synthesis and Review
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -23,7 +23,7 @@ affected_interfaces:
   - portable Markdown draft
   - recipe metadata and plugin boundary
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-001
   - SPEC-004

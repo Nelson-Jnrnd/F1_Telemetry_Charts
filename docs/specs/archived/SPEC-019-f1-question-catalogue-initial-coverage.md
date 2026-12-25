@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-019
 title: F1 Question Catalogue and Initial Analytical Coverage
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -19,7 +19,7 @@ affected_interfaces:
   - SPEC-016 PlanningRequest creation
   - SPEC-018 relationship proposal service
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-004
   - SPEC-008

@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-014
 title: Question-Led Analysis Product and Workflow Contract
-status: Approved
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -21,7 +21,7 @@ affected_interfaces:
   - bounded agent inspection contract
   - publication Preview and Export
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-004
   - SPEC-009

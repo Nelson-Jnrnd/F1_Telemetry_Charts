@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-020
 title: Investigation Workbench UX
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -23,7 +23,7 @@ affected_interfaces:
   - evidence review and Scope promotion views
   - existing Findings, Story, Preview, and Export navigation
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-003
   - SPEC-004

@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-010
 title: Publication-Ready Race Session Reports
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -23,7 +23,7 @@ affected_interfaces:
   - generated package manifest
   - portable Markdown publication package
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-001
   - SPEC-004

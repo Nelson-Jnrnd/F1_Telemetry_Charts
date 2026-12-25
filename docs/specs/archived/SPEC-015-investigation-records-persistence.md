@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-015
 title: Investigation Records and Persistence
-status: In Implementation
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -19,7 +19,7 @@ affected_interfaces:
   - Analysis Workbench investigation selector
   - bounded investigation inspection
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-004
   - SPEC-014

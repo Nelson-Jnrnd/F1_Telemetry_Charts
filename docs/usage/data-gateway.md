@@ -33,6 +33,10 @@ telemetry samples, weather samples, source provenance, and missing-data entries.
 models, recipes, or config modules does not import FastF1. FastF1 is imported
 only when `FastF1SessionGateway.load_session(...)` is called.
 
+Race control messages are always loaded, because FastF1 needs them to flag
+deleted laps and to classify practice. Telemetry is reduced for ordinary laps and
+kept complete for the fastest lap of each driver, or of each qualifying segment.
+
 FastF1-backed loading is covered by mocked unit tests and can be used for live
 or cache-only smoke checks. The repository remains testable without network
 access because the default unit tests use fixtures and mocked FastF1-shaped

@@ -37,19 +37,20 @@ Terminal alternatives: `Superseded`, `Archived`, `Rejected`.
 | SPEC-006 | Analyst-Grade Chart Parameters and Renderer Semantics | Implemented | Nelson Jeanrenaud | | [] | `d070f5e` | `docs/specs/implemented/SPEC-006-analyst-grade-chart-parameters.md` |
 | SPEC-007 | Visual Track Map Range Selection and Race Playback Explorer | Implemented | Nelson Jeanrenaud | | [] | `d070f5e` | `docs/specs/implemented/SPEC-007-track-map-range-and-race-playback.md` |
 | SPEC-008 | Race Strategy and Pace Chart Templates | Implemented | Nelson Jeanrenaud | | [] | `a186caa` | `docs/specs/implemented/SPEC-008-race-strategy-chart-templates.md` |
-| SPEC-009 | Evidence-Driven Report Synthesis and Review | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-009-evidence-driven-report-synthesis-review.md` |
-| SPEC-010 | Publication-Ready Race Session Reports | Implemented | Nelson Jeanrenaud | | [] | `63f2fc5` | `docs/specs/implemented/SPEC-010-publication-ready-race-session-reports.md` |
-| SPEC-011 | Publication-Ready Qualifying Session Reports | Implemented | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/implemented/SPEC-011-publication-ready-qualifying-session-reports.md` |
-| SPEC-012 | Practice and Long-Run Reports | Implemented | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/implemented/SPEC-012-practice-and-long-run-reports.md` |
-| SPEC-013 | Standard Weekend Synthesis | In Implementation | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-013-standard-weekend-synthesis.md` |
-| SPEC-014 | Question-Led Analysis Product and Workflow Contract | Approved | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-014-question-led-analysis-product-workflow.md` |
-| SPEC-015 | Investigation Records and Persistence | In Implementation | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-015-investigation-records-persistence.md` |
-| SPEC-016 | Deterministic Capability Registry, Feasibility, and Planner | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-016-deterministic-capability-registry-planner.md` |
-| SPEC-017 | Deterministic Investigation Execution and Result Reuse | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-017-deterministic-investigation-execution-result-reuse.md` |
-| SPEC-018 | Investigation Evidence Graph, Evaluation, and Human Review | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-018-investigation-evidence-evaluation-human-review.md` |
-| SPEC-019 | F1 Question Catalogue and Initial Analytical Coverage | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-019-f1-question-catalogue-initial-coverage.md` |
-| SPEC-020 | Investigation Workbench UX | Implemented | Nelson Jeanrenaud | | [] | | `docs/specs/implemented/SPEC-020-investigation-workbench-ux.md` |
-| SPEC-021 | Publication Integration, Migration, and Rollout | Approved | Nelson Jeanrenaud | | [] | | `docs/specs/approved/SPEC-021-publication-integration-migration-rollout.md` |
+| SPEC-009 | Evidence-Driven Report Synthesis and Review | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-009-evidence-driven-report-synthesis-review.md` |
+| SPEC-010 | Publication-Ready Race Session Reports | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | `63f2fc5` | `docs/specs/archived/SPEC-010-publication-ready-race-session-reports.md` |
+| SPEC-011 | Publication-Ready Qualifying Session Reports | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/archived/SPEC-011-publication-ready-qualifying-session-reports.md` |
+| SPEC-012 | Practice and Long-Run Reports | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | `027d5b2` | `docs/specs/archived/SPEC-012-practice-and-long-run-reports.md` |
+| SPEC-013 | Standard Weekend Synthesis | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-013-standard-weekend-synthesis.md` |
+| SPEC-014 | Question-Led Analysis Product and Workflow Contract | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-014-question-led-analysis-product-workflow.md` |
+| SPEC-015 | Investigation Records and Persistence | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-015-investigation-records-persistence.md` |
+| SPEC-016 | Deterministic Capability Registry, Feasibility, and Planner | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-016-deterministic-capability-registry-planner.md` |
+| SPEC-017 | Deterministic Investigation Execution and Result Reuse | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-017-deterministic-investigation-execution-result-reuse.md` |
+| SPEC-018 | Investigation Evidence Graph, Evaluation, and Human Review | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-018-investigation-evidence-evaluation-human-review.md` |
+| SPEC-019 | F1 Question Catalogue and Initial Analytical Coverage | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-019-f1-question-catalogue-initial-coverage.md` |
+| SPEC-020 | Investigation Workbench UX | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-020-investigation-workbench-ux.md` |
+| SPEC-021 | Publication Integration, Migration, and Rollout | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-021-publication-integration-migration-rollout.md` |
+| SPEC-022 | One-Step Session Reports | In Review | Nelson Jeanrenaud | | [] | | `docs/specs/active/SPEC-022-one-step-session-reports.md` |
 
 ## Specification programmes
 
@@ -58,8 +59,7 @@ not introduce requirements; the individual files under `docs/specs/` remain
 authoritative.
 
 - [Question-Led Analysis Rework Specification Index](reports/QUESTION_LED_ANALYSIS_SPEC_INDEX.md)
-  — the eight-spec deterministic sequence, SPEC-014 through SPEC-021, is
-  approved; first-slice selection and implementation planning remain separate.
+  — historical. SPEC-022 supersedes the whole programme.
 
 Requirement-level implementation and verification evidence was reconciled on
 2026-08-10. `chatbot` is the canonical delivery branch, so a PR or separate

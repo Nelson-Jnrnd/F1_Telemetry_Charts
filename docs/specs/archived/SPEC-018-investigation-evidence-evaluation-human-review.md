@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-018
 title: Investigation Evidence Graph, Evaluation, and Human Review
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -20,7 +20,7 @@ affected_interfaces:
   - analytical result inspection
   - publication Scope handoff
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-009
   - SPEC-010

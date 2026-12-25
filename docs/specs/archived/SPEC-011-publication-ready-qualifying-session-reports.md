@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-011
 title: Publication-Ready Qualifying Session Reports
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -22,7 +22,7 @@ affected_interfaces:
   - Analysis Workbench Export view
   - portable Markdown publication package
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-001
   - SPEC-004

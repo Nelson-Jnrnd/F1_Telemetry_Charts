@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-016
 title: Deterministic Capability Registry, Feasibility, and Planner
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -19,7 +19,7 @@ affected_interfaces:
   - Investigation authority references
   - Analysis snapshot metadata
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-004
   - SPEC-008

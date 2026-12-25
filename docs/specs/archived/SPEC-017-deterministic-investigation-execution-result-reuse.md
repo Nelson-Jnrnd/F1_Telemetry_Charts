@@ -2,7 +2,7 @@
 doc_type: spec
 spec_id: SPEC-017
 title: Deterministic Investigation Execution and Result Reuse
-status: Implemented
+status: Superseded
 owner: Nelson Jeanrenaud
 related_issue:
 related_prs: []
@@ -19,7 +19,7 @@ affected_interfaces:
   - Analysis snapshot store
   - analytical provider adapters
 supersedes: []
-superseded_by:
+superseded_by: SPEC-022
 depends_on:
   - SPEC-004
   - SPEC-008
