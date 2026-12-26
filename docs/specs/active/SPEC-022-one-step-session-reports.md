@@ -22,16 +22,17 @@ supersedes: [SPEC-009, SPEC-010, SPEC-011, SPEC-012, SPEC-013, SPEC-014, SPEC-01
 superseded_by:
 depends_on: [SPEC-001, SPEC-004, SPEC-007, SPEC-008]
 conflicts_with: []
-last_verified_at: 2026-12-25
+last_verified_at: 2026-12-26
 ---
 
 # SPEC-022: One-Step Session Reports
 
 ## Summary
 
-Choose a session, get a complete report. One action loads every driver, finds
-the main takeaways, draws the charts and writes one readable page. The report
-replaces the investigation, evidence, claim review, publication and weekend
+Choose a session, get a complete report, then explore it and add your own
+takeaways. One action loads every driver, draws the charts and writes one
+readable page. The application helps the analyst find and check a conclusion, and
+the analyst writes it. This replaces the investigation, evidence, claim review, publication and weekend
 workflow, which was too long to use and could not finish a practice report.
 
 ## Context
@@ -55,13 +56,15 @@ many steps, and the approval steps do not make the analysis more correct.
 
 - A complete report for a race, sprint, qualifying or practice session from one
   command or one button.
-- Takeaways that a Formula 1 follower would find correct and useful.
-- A visible basis for every takeaway, without a separate review process.
+- Exploration that lets the analyst reach their own takeaways, with the numbers,
+  the reliability and the pitfalls of each comparison.
+- Takeaways added to the report in one action, with their chart and a visible
+  basis, without a separate review process.
 
 ## Non-goals
 
 - Weekend synthesis across sessions.
-- Editing report text inside the application.
+- Editing the charts, tables or method notes of a report inside the application.
 - Measuring fuel load, engine modes, tyre state or strategy intent, which public
   timing data does not contain.
 - Changing the custom chart templates or race playback.
@@ -124,12 +127,13 @@ A Formula 1 analyst or fan who works on a local machine.
 
 ### REQ-006: Basis and strength
 
-- **Statement:** Every takeaway must state its basis in one line. A takeaway that
-  compares pace must be marked when the difference is smaller than twice its
+- **Statement:** Every takeaway and every lead must state its basis in one line.
+  One that compares pace must be marked when the difference is smaller than twice its
   standard error, or when fewer than five clean laps support it.
 - **Rationale:** This replaces the proof and review mechanism.
-- **Acceptance criteria:** No takeaway has an empty basis, and a small gap is
-  marked as close.
+- **Acceptance criteria:** No lead or takeaway has an empty basis, and a small gap
+  is marked as close. When two drivers share most laps, the error comes from their
+  lap-by-lap differences.
 - **Verification method:** Automated test.
 - **Evidence location:** `tests/test_session_report.py`
 
@@ -152,6 +156,43 @@ A Formula 1 analyst or fan who works on a local machine.
 - **Acceptance criteria:** A saved analysis with the old fields opens.
 - **Verification method:** Automated test.
 - **Evidence location:** `tests/test_analysis_workspace.py`
+
+### REQ-009: Exploration
+
+- **Statement:** For a written report, the application must let the analyst
+  compare drivers they choose over a range they choose. Races offer pace and the
+  gap between two cars. Practice offers long runs. Every session with telemetry
+  offers two best laps, corner by corner. Each answer must give the numbers for
+  the range, a suggested sentence, its strength, and what could mislead, such as
+  different tyres, traffic, pit stops or a safety car.
+- **Rationale:** The owner finds automatic takeaways uninteresting and wants to
+  reach conclusions with the help of the application.
+- **Acceptance criteria:** Changing the range changes the numbers. Known gaps,
+  stops and sector times in synthetic sessions are found.
+- **Verification method:** Automated test and browser check.
+- **Evidence location:** `tests/test_exploration.py`
+
+### REQ-010: Takeaways of the analyst
+
+- **Statement:** The analyst must be able to add a takeaway in their own words to
+  the report in one action, and to edit, reorder and delete it. The report shows
+  it first, with the chart of its view and its basis. There is no approval step.
+  Building the same report again must keep the takeaways.
+- **Rationale:** The conclusions belong to the analyst.
+- **Acceptance criteria:** The words appear unchanged and escaped. The report
+  contains no takeaway that the analyst did not add.
+- **Verification method:** Automated test and browser check.
+- **Evidence location:** `tests/test_exploration.py`
+
+### REQ-011: Leads
+
+- **Statement:** Automatic observations must be offered only as leads in the
+  exploration. Selecting one opens the view that shows it.
+- **Rationale:** They help to start, but they are not conclusions.
+- **Acceptance criteria:** Every lead opens a view, and no lead appears in the
+  report page.
+- **Verification method:** Automated test.
+- **Evidence location:** `tests/test_exploration.py`
 
 ## Non-functional requirements
 
@@ -211,6 +252,16 @@ A Formula 1 analyst or fan who works on a local machine.
 
 - **Statement:** The local API must start a report, return its progress, list the
   reports, serve their files and download one as a ZIP file.
+- **Rationale:** The application needs it.
+- **Acceptance criteria:** Every operation has a test.
+- **Verification method:** Automated test.
+- **Evidence location:** `tests/test_workbench_api.py`
+
+### API-003: Exploration API
+
+- **Statement:** The local API must return the views and leads of a report, answer
+  a view, and replace the takeaways of a report. A view that cannot be answered
+  must return a plain message.
 - **Rationale:** The application needs it.
 - **Acceptance criteria:** Every operation has a test.
 - **Verification method:** Automated test.
@@ -278,15 +329,19 @@ specification by merging its pull request.
 | REQ-003 | Known race values found | Automated test | `RaceReportTests` | `tests/test_session_report.py` | |
 | REQ-004 | Known qualifying values found | Automated test | `QualifyingReportTests` | `tests/test_session_report.py` | |
 | REQ-005 | Close long runs marked | Automated test | `PracticeReportTests` | `tests/test_session_report.py` | |
-| REQ-006 | Basis and strength present | Automated test | `test_every_takeaway_has_a_basis` | `tests/test_session_report.py` | |
+| REQ-006 | Basis and strength present | Automated test | `test_every_lead_has_a_basis` | `tests/test_session_report.py` | |
 | REQ-007 | Exclusions applied | Automated test | `MetricTests` | `tests/test_session_report.py` | |
 | REQ-008 | Old analyses open | Automated test | `test_analysis_saved_with_retired_review_fields_still_opens` | `tests/test_analysis_workspace.py` | |
+| REQ-009 | Range decides the numbers | Automated test, browser | `RaceExplorationTests`, `LapExplorationTests` | `tests/test_exploration.py` | |
+| REQ-010 | Own words, kept and escaped | Automated test, browser | `TakeawayTests` | `tests/test_exploration.py` | |
+| REQ-011 | Leads open a view | Automated test | `test_every_session_has_views_and_leads_that_open` | `tests/test_exploration.py` | |
 | NFR-001 | Under 30 s | Command run | `f1tc report --file` | Implementation notes | |
 | NFR-002 | Old output kept | Automated test | `WrittenReportTests` | `tests/test_session_report.py` | |
 | SEC-001 | Traversal refused, text escaped | Automated test | `test_files_outside_a_report_are_not_served`, `test_source_text_is_escaped` | `tests/` | |
 | DATA-001 | Complete data loaded | Automated test | `tests.test_fastf1_gateway` | `tests/test_fastf1_gateway.py` | |
 | DATA-002 | Page is self-contained | Automated test | `test_every_session_type_writes_a_self_contained_report` | `tests/test_session_report.py` | |
 | API-001 | Operations work | Automated test | `tests.test_workbench_api` | `tests/test_workbench_api.py` | |
+| API-003 | Operations work | Automated test | `test_a_takeaway_goes_from_a_view_into_the_report` | `tests/test_workbench_api.py` | |
 | API-002 | Version 2.0 only | Automated test | `tests.test_llm_contract` | `tests/test_llm_contract.py` | |
 | UX-001 | Usable on desktop and phone | Browser check | Chromium at 1440 px and 390 px | Implementation notes | |
 | UX-002 | Teammates and themes readable | Inspection | Generated reports | Implementation notes | |
@@ -331,12 +386,16 @@ stay available as custom charts.
 | REQ-006 | Takeaways | `session_report/models.py`, `metrics.compare` | `test_session_report.py` | Implemented |
 | REQ-007 | Lap selection | `metrics.clean_laps` | `test_session_report.py` | Implemented |
 | REQ-008 | Workspace | `analysis/workspace.py` | `test_analysis_workspace.py` | Implemented |
+| REQ-009 | Exploration | `session_report/explore.py`, `ExplorePanel.tsx`, `RangeChart.tsx` | `test_exploration.py`, `exploration.test.mjs` | Implemented |
+| REQ-010 | Takeaways | `service.save_takeaways`, `page.py` | `test_exploration.py` | Implemented |
+| REQ-011 | Leads | `Explorer.leads` | `test_exploration.py` | Implemented |
 | NFR-001 | Report service | `session_report/service.py` | Command run | Implemented |
 | NFR-002 | Report service | `service.write_report` | `test_session_report.py` | Implemented |
 | SEC-001 | API, page | `ui/reports.py`, `session_report/page.py` | `test_workbench_api.py` | Implemented |
 | DATA-001 | Gateway | `data/gateways/fastf1.py` | `test_fastf1_gateway.py` | Implemented |
 | DATA-002 | Report service | `service.py`, `page.py` | `test_session_report.py` | Implemented |
 | API-001 | API | `ui/reports.py` | `test_workbench_api.py` | Implemented |
+| API-003 | API | `ui/reports.py` | `test_workbench_api.py` | Implemented |
 | API-002 | LLM contract | `llm/contract.py` | `test_llm_contract.py` | Implemented |
 | UX-001 | Reports page | `frontend/src/pages/ReportsPage.tsx` | `reportSelection.test.mjs`, browser | Implemented |
 | UX-002 | Chart style | `session_report/style.py` | Inspection | Implemented |
@@ -361,6 +420,14 @@ stay available as custom charts.
 - **Addition, sign-in:** `f1tc login` hands over to the FastF1 sign-in, because
   REQ-001 cannot work for recent seasons without it. The application stores no
   password. The sign-in itself was not tested with an account.
+- **Change before approval, 2026-12-26:** the owner reviewed the automatic
+  takeaways and asked for their own instead. REQ-009, REQ-010, REQ-011 and API-003
+  were added, and automatic takeaways left the report.
+- **Assumption, language:** suggested sentences are in English, like the rest of
+  the report. The analyst can write in any language.
+- **Exploration check:** on Bahrain 2022, each answer took under 0.1 s once the
+  session was loaded, and adding a takeaway took about a second. Checked in
+  Chromium at 1440 px and 390 px.
 - **Browser check:** a report was built and read at 1440 px and at 390 px, with no
   horizontal overflow and no page errors.
 

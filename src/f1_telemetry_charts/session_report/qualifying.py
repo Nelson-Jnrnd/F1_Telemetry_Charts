@@ -25,6 +25,7 @@ from f1_telemetry_charts.session_report.models import (
     Section,
     SessionReport,
     Table,
+    View,
 )
 from f1_telemetry_charts.session_report.style import Style
 from f1_telemetry_charts.session_report.traces import (
@@ -193,7 +194,9 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
                 gain, where = max(gains)
                 text += f" {pole.driver} gained the most in {where} ({gain:.3f} s)."
                 basis += " and their sector times"
-        insights.append(Insight(text, basis))
+        insights.append(
+            Insight(text, basis, view=View(kind="lap", drivers=[pole.driver, second.driver]))
+        )
     else:
         insights.append(
             Insight(f"{pole.name} took pole in {format_lap(pole.time)}.", "Classification")
@@ -208,6 +211,7 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
                 Insight(
                     f"{first}'s biggest gain over {other} was {gain[0]:.2f} s around turn {gain[1]}. Top speed was {speeds[0]:.0f} against {speeds[1]:.0f} km/h.",
                     "Telemetry of both fastest laps on a shared distance scale, about four samples per second",
+                    view=View(kind="lap", drivers=[first, other]),
                 )
             )
 
@@ -224,6 +228,7 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
                     if best.ideal < pole.time
                     else f"{best.driver} had the best ideal lap ({format_lap(best.ideal)}) but did not put it together.",
                     f"Sum of best sectors in {data.name(best.segment)}",
+                    view=View(kind="chart", chart="gap-to-pole"),
                 )
             )
         lost = max(ideal, key=lambda item: item.time - item.ideal)
@@ -232,6 +237,7 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
                 Insight(
                     f"{lost.driver} left the most time on track in {data.name(lost.segment)}: {lost.time - lost.ideal:.3f} s off the ideal lap.",
                     "Best lap against the sum of best sectors",
+                    view=View(kind="chart", chart="gap-to-pole"),
                 )
             )
 
@@ -243,6 +249,7 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
                 Insight(
                     f"{out.driver} missed {data.name(following)} by {out.times[segment] - safe.times[segment]:.3f} s to {safe.driver}.",
                     f"Last car through and first car out in {data.name(segment)}",
+                    view=View(kind="chart", chart="gap-to-pole"),
                 )
             )
 
@@ -253,6 +260,11 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
             Insight(
                 f"The largest teammate gap was at {faster.team}: {faster.driver} beat {slower.driver} by {gap:.3f} s.",
                 f"Best laps in {data.name(segment)}, the last segment both drivers ran",
+                view=(
+                    View(kind="lap", drivers=[faster.driver, slower.driver])
+                    if faster.segment == slower.segment
+                    else View(kind="chart", chart="gap-to-pole")
+                ),
             )
         )
     deleted = _costly_deletions(data)
@@ -261,6 +273,7 @@ def _insights(data: QualifyingData, comparison: LapComparison | None) -> list[In
             Insight(
                 f"Deleted laps mattered for {join_names(deleted)}: the lost lap was quicker than the one that counted.",
                 "Laps deleted by race control",
+                view=View(kind="chart", chart="gap-to-pole"),
             )
         )
     return insights

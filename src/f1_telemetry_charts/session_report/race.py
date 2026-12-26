@@ -22,6 +22,7 @@ from f1_telemetry_charts.session_report.metrics import (
     laps_by_driver,
     measure_pace,
     neutralisation,
+    paired_differences,
     plural,
     rain_share,
     slope,
@@ -36,6 +37,7 @@ from f1_telemetry_charts.session_report.models import (
     Section,
     SessionReport,
     Table,
+    View,
 )
 from f1_telemetry_charts.session_report.style import Style
 
@@ -115,6 +117,14 @@ class RaceData:
         """Lap time as if every lap was run with the fuel of the last one."""
 
         return lap.lap_time_seconds - self.fuel * (self.total_laps - lap.lap_number)
+
+    def paired(self, first: str, second: str) -> list[float]:
+        return paired_differences(
+            *(
+                {lap.lap_number: self.corrected(lap) for lap in self.clean[driver]}
+                for driver in (first, second)
+            )
+        )
 
     def _pace(self) -> list[RacePace]:
         traffic = traffic_laps(self.dataset)
@@ -371,7 +381,10 @@ def _insights(race: RaceData, label: str) -> list[Insight]:
         basis = "Order on track at the last recorded lap; official result not available"
     else:
         basis = "Official classification"
-    insights.append(Insight(text + ".", basis))
+    top = race.order[:2]
+    insights.append(
+        Insight(text + ".", basis, view=View(kind="gap", drivers=top) if len(top) == 2 else None)
+    )
 
     insights.extend(_pace_insight(race))
 
@@ -390,7 +403,11 @@ def _insights(race: RaceData, label: str) -> list[Insight]:
             )
         if parts:
             insights.append(
-                Insight("; ".join(parts) + ".", "Grid against finish, classified cars")
+                Insight(
+                    "; ".join(parts) + ".",
+                    "Grid against finish, classified cars",
+                    view=View(kind="chart", chart="positions"),
+                )
             )
 
     if race.periods:
@@ -406,21 +423,29 @@ def _insights(race: RaceData, label: str) -> list[Insight]:
         if cheap:
             shown = join_names(cheap) if len(cheap) <= 6 else plural(len(cheap), "driver")
             text += f" {shown} pitted under SC or VSC, which costs less time."
-        insights.append(Insight(text, "Track status during the leader's laps"))
+        insights.append(
+            Insight(
+                text,
+                "Track status during the leader's laps",
+                view=View(kind="chart", chart="gap-to-leader"),
+            )
+        )
 
     insights.extend(_strategy_insight(race))
     insights.extend(_wear_insight(race))
 
-    swaps = race.undercuts()
-    if swaps:
-        described = [
-            f"{gain} passed {loss} ({'undercut' if first < second_lap else 'overcut'}, laps {first} and {second_lap})"
-            for gain, loss, first, second_lap in swaps[:4]
-        ]
+    for gain, loss, first, second_lap in race.undercuts()[:4]:
+        kind = "undercut" if first < second_lap else "overcut"
         insights.append(
             Insight(
-                f"Pit stops changed track position: {join_names(described)}.",
+                f"{gain} passed {loss} ({kind}, laps {first} and {second_lap}).",
                 "Green-flag stops within 6 laps of each other, cars less than 5 s apart before",
+                view=View(
+                    kind="gap",
+                    drivers=[gain, loss],
+                    start=min(first, second_lap) - 1,
+                    end=max(first, second_lap) + 1,
+                ),
             )
         )
     return insights
@@ -441,27 +466,31 @@ def _pace_insight(race: RaceData) -> list[Insight]:
     winner = race.order[0]
     basis = f"Median of {fastest.laps} and {{}} clean laps, corrected for fuel"
     if fastest.driver == winner:
-        strength = compare(fastest, second)
+        strength = compare(
+            fastest, second, paired=race.paired(fastest.driver, second.driver)
+        )
         gap = second.seconds - fastest.seconds
         text = (
             f"{winner} also had the best race pace, {gap:.2f} s per lap quicker than {second.driver}."
             if strength == "clear"
             else f"{winner} and {second.driver} had the best race pace, only {gap:.2f} s per lap apart."
         )
-        return [Insight(text, basis.format(second.laps), strength)]
+        view = View(kind="pace", drivers=[fastest.driver, second.driver])
+        return [Insight(text, basis.format(second.laps), strength, view)]
     reference = next(
         (item.overall for item in full if item.overall.driver == winner), None
     )
     if reference is None:
         return []
-    strength = compare(fastest, reference)
+    strength = compare(fastest, reference, paired=race.paired(fastest.driver, winner))
     gap = reference.seconds - fastest.seconds
     place = race.finisher(fastest.driver)
     outcome = f"P{place.position}" if place.finished else place.gap
     text = f"{fastest.driver} had the best race pace, {gap:.2f} s per lap quicker than {winner}, but finished {outcome}."
     if strength != "clear":
         text = f"{fastest.driver} ({outcome}) matched the winner's race pace: {gap:.2f} s per lap quicker than {winner}."
-    return [Insight(text, basis.format(reference.laps), strength)]
+    view = View(kind="pace", drivers=[fastest.driver, winner])
+    return [Insight(text, basis.format(reference.laps), strength, view)]
 
 
 def _strategy_insight(race: RaceData) -> list[Insight]:
@@ -490,7 +519,7 @@ def _strategy_insight(race: RaceData) -> list[Insight]:
     if len(lanes) >= 3:
         text += f" A green-flag stop took {median(lanes):.1f} s in the pit lane."
         basis += f"; median of {len(lanes)} stops"
-    return [Insight(text, basis)]
+    return [Insight(text, basis, view=View(kind="chart", chart="strategy"))]
 
 
 def _wear_insight(race: RaceData) -> list[Insight]:
@@ -511,6 +540,7 @@ def _wear_insight(race: RaceData) -> list[Insight]:
             + join_names([f"{len(values)} {name.lower()}" for name, values in usable.items()])
             + " stints",
             "clear" if all(len(values) >= 5 for values in usable.values()) else "few laps",
+            View(kind="chart", chart="tyre-wear"),
         )
     ]
 

@@ -1,4 +1,4 @@
-import type { AnalysisView, EventCatalog, ParameterDiagnostics, PlaybackPayload, PluginStatus, ReportJob, ReportRequest, ReportSummary, TrackMapPayload } from "./types";
+import type { AnalysisView, EventCatalog, ParameterDiagnostics, PlaybackPayload, PluginStatus, ReportAnswer, ReportExploration, ReportJob, ReportRequest, ReportSummary, ReportTakeaway, ReportView, TrackMapPayload } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -44,6 +44,26 @@ export function startReport(payload: ReportRequest) {
 
 export function getReportJob(jobId: string) {
   return request<ReportJob>(`/api/reports/jobs/${jobId}`);
+}
+
+export function getReportExploration(reportId: string) {
+  return request<ReportExploration>(`/api/reports/${reportId}/explore`);
+}
+
+export function askReport(reportId: string, view: ReportView) {
+  return request<ReportAnswer>(`/api/reports/${reportId}/explore`, {
+    method: "POST",
+    headers: jsonHeaders,
+    body: JSON.stringify(view)
+  });
+}
+
+export function saveTakeaways(reportId: string, takeaways: Pick<ReportTakeaway, "text" | "view">[]) {
+  return request<ReportSummary>(`/api/reports/${reportId}/takeaways`, {
+    method: "PUT",
+    headers: jsonHeaders,
+    body: JSON.stringify({ takeaways: takeaways.map(({ text, view }) => ({ text, view })) })
+  });
 }
 
 export function getAnalysisEvents(season: number) {

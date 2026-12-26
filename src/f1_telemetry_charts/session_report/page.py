@@ -7,9 +7,9 @@ from html import escape
 from pathlib import Path
 
 from f1_telemetry_charts.session_report.models import (
-    Insight,
     SessionReport,
     Table,
+    Takeaway,
 )
 from f1_telemetry_charts.session_report.style import Theme
 
@@ -29,7 +29,10 @@ def render_html(report: SessionReport, charts: dict[str, Path], theme: Theme) ->
         f"<div><dt>{escape(label)}</dt><dd>{escape(value)}</dd></div>"
         for label, value in report.facts
     )
-    insights = "".join(_insight_html(item) for item in report.insights)
+    takeaways = "".join(_takeaway_html(item, charts) for item in report.takeaways)
+    if takeaways:
+        navigation = f'<a href="#takeaways">Takeaways</a>{navigation}'
+        takeaways = f'<section id="takeaways"><h2>Takeaways</h2>{takeaways}</section>'
     sections = []
     for section in report.sections:
         figures = "".join(
@@ -56,9 +59,9 @@ def render_html(report: SessionReport, charts: dict[str, Path], theme: Theme) ->
 <h1>{escape(report.title)}</h1>
 <dl class="facts">{facts}</dl>
 </header>
-<nav aria-label="Sections"><a href="#takeaways">Takeaways</a>{navigation}<a href="#method">Method</a></nav>
+<nav aria-label="Sections">{navigation}<a href="#method">Method</a></nav>
 <main>
-<section id="takeaways"><h2>Takeaways</h2><ul class="insights">{insights}</ul></section>
+{takeaways}
 {"".join(sections)}
 <section id="method"><h2>Method</h2><ul class="notes">{notes}</ul></section>
 </main>
@@ -84,11 +87,14 @@ zoom.addEventListener("click", (event) => {{ if (event.target.tagName !== "IMG")
 def render_markdown(report: SessionReport, charts: dict[str, str]) -> str:
     lines = [f"# {report.title} – {report.subtitle}", ""]
     lines += [f"- **{label}:** {value}" for label, value in report.facts]
-    lines += ["", "## Takeaways", ""]
-    for item in report.insights:
+    if report.takeaways:
+        lines += ["", "## Takeaways"]
+    for item in report.takeaways:
         label = STRENGTH_LABELS.get(item.strength)
         reading = f" **{label}.**" if label else ""
-        lines.append(f"- {item.text}{reading} _{item.basis}._")
+        lines += ["", f"{item.text}{reading}", "", f"_{item.basis.rstrip('.')}._"]
+        if item.chart and item.chart.chart_id in charts:
+            lines += ["", f"![{item.chart.title}]({charts[item.chart.chart_id]})"]
     for section in report.sections:
         lines += ["", f"## {section.title}"]
         for chart in section.charts:
@@ -114,16 +120,21 @@ def _markdown_row(cells: list) -> str:
     return "| " + " | ".join(str(cell).replace("|", "\\|") for cell in cells) + " |"
 
 
-def _insight_html(item: Insight) -> str:
+def _takeaway_html(item: Takeaway, charts: dict[str, Path]) -> str:
     label = STRENGTH_LABELS.get(item.strength)
     tag = f' <span class="tag">{label}</span>' if label else ""
-    return f"<li><p>{escape(item.text)}{tag}</p><small>{escape(item.basis)}</small></li>"
+    path = charts.get(item.chart.chart_id) if item.chart else None
+    figure = _figure_html(None, item.chart.title, item.basis, path) if path else ""
+    note = "" if path else f"<small>{escape(item.basis)}</small>"
+    return f'<article><p class="takeaway">{escape(item.text)}{tag}</p>{note}{figure}</article>'
 
 
-def _figure_html(chart_id: str, title: str, caption: str, path: Path) -> str:
+def _figure_html(chart_id: str | None, title: str, caption: str, path: Path) -> str:
     data = base64.b64encode(path.read_bytes()).decode("ascii")
+    # A chart can also illustrate a takeaway, and an id may appear only once.
+    anchor = f' id="chart-{chart_id}"' if chart_id else ""
     return (
-        f'<figure id="chart-{chart_id}"><h3 class="sr">{escape(title)}</h3>'
+        f'<figure{anchor}><h3 class="sr">{escape(title)}</h3>'
         f'<button type="button" aria-label="Enlarge {escape(title)}">'
         f'<img src="data:image/png;base64,{data}" alt="{escape(title)}. {escape(caption)}"></button><p>{escape(caption)}</p></figure>'
     )
@@ -172,10 +183,10 @@ nav a:hover {{ background: {theme.grid}; }}
 section {{ padding: 32px 0 8px; }}
 h2 {{ margin: 0 0 16px; font-size: 24px; line-height: 1.2; }}
 h3 {{ margin: 0; font-size: 17px; line-height: 1.3; }}
-.insights {{ list-style: none; margin: 0; padding: 0; max-width: 80ch; }}
-.insights li {{ padding: 12px 0; border-top: 1px solid {theme.grid}; }}
-.insights li:first-child {{ border-top: 0; padding-top: 0; }}
-.insights p {{ margin: 0; font-size: 17px; }}
+article {{ margin-bottom: 40px; }}
+article figure {{ margin: 12px 0 0; }}
+.takeaway {{ margin: 0; max-width: 60ch; font-size: 20px; font-weight: 600; line-height: 1.4; white-space: pre-line; }}
+.takeaway .tag {{ font-weight: 400; }}
 .sr {{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }}
 small, .notes {{ color: {theme.muted}; font-size: 14px; }}
 .tag {{ display: inline-block; padding: 0 8px; border: 1px solid {theme.faint}; border-radius: 6px; color: {theme.muted}; font-size: 13px; white-space: nowrap; }}

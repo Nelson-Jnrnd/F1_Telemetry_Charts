@@ -397,6 +397,65 @@ export type ReportSummary = {
   focus: string[];
   theme: ReportTheme;
   created_at: string;
+  updated_at?: string;
+  charts: { id: string; title: string; path: string }[];
+  takeaways?: ReportTakeaway[];
+};
+
+export type ReportViewKind = "pace" | "gap" | "runs" | "lap" | "chart";
+
+export type ReportView = {
+  kind: ReportViewKind;
+  drivers: string[];
+  start: number | null;
+  end: number | null;
+  tyre: string | null;
+  chart: string | null;
+};
+
+export type ReportStrength = "clear" | "close" | "few laps";
+
+export type ReportTakeaway = {
+  text: string;
+  view: ReportView;
+  basis: string;
+  strength: ReportStrength;
+};
+
+export type ReportExploration = {
+  views: {
+    kind: ReportViewKind;
+    label: string;
+    drivers: string[];
+    tyres: Record<string, string[]>;
+    max_drivers: number;
+    charts?: { id: string; title: string }[];
+  }[];
+  drivers: Record<string, { name: string; color: string; second: boolean }>;
+  leads: { text: string; strength: ReportStrength; view: ReportView }[];
+};
+
+export type ReportPanel = {
+  label: string;
+  unit: "lap" | "seconds" | "speed";
+  series: { driver: string; points: [number, number | null][] }[];
+};
+
+export type ReportAnswer = {
+  view: ReportView;
+  title: string;
+  x_label: string;
+  x_range: [number, number];
+  panels: ReportPanel[];
+  periods: [string, number, number][];
+  marks: [string, number][];
+  ranges: [string, number, number][];
+  columns: string[];
+  rows: string[][];
+  text: string;
+  basis: string;
+  strength: ReportStrength;
+  cautions: string[];
 };
 
 export type ReportRequest = {

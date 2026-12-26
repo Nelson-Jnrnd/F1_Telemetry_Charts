@@ -7,7 +7,7 @@ import json
 import re
 import shutil
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import mkdtemp
@@ -15,7 +15,14 @@ from tempfile import mkdtemp
 from f1_telemetry_charts.data.events import normalize_session_type
 from f1_telemetry_charts.data.models import SessionDataset
 from f1_telemetry_charts.session_report import draw, page, practice, qualifying, race
-from f1_telemetry_charts.session_report.models import SessionReport
+from f1_telemetry_charts.session_report.explore import Explorer
+from f1_telemetry_charts.session_report.models import (
+    Chart,
+    ReportError,
+    SessionReport,
+    Takeaway,
+    TakeawayDraft,
+)
 from f1_telemetry_charts.session_report.style import THEMES, Style, build_style
 
 BUILDERS: dict[str, Callable[[SessionDataset, Style, list[str]], SessionReport]] = {
@@ -27,10 +34,6 @@ BUILDERS: dict[str, Callable[[SessionDataset, Style, list[str]], SessionReport]]
 }
 REPORT_FILE = "report.json"
 CHART_DPI = 160
-
-
-class ReportError(ValueError):
-    """The session cannot be turned into a report."""
 
 
 @dataclass(frozen=True)
@@ -87,7 +90,8 @@ def write_report(
     """Write ``report.html``, ``report.md``, PNG charts and CSV tables.
 
     The folder is built next to its final place and swapped in at the end, so a
-    failure never leaves a half-written report behind.
+    failure never leaves a half-written report behind. Takeaways written for an
+    earlier version of the report are kept.
     """
 
     progress("Analysing laps")
@@ -97,32 +101,154 @@ def write_report(
     target = root / report_id(dataset)
     if target.exists() and not (target / REPORT_FILE).is_file():
         raise ReportError(f"{target} exists and is not a report. Nothing was overwritten.")
+    if target.exists():
+        kept = _saved_drafts(_read_summary(target))
+        explorer = Explorer(dataset, report)
+        report = replace(report, takeaways=[_kept_takeaway(explorer, item) for item in kept])
+    charts = [chart for section in report.sections for chart in section.charts]
     draft = Path(mkdtemp(prefix=".report-", dir=root))
     try:
-        images = _draw_charts(report, style, draft / "charts", progress)
+        images = _draw_charts(
+            [*charts, *_takeaway_charts(report, charts)], report, style, draft / "charts", progress
+        )
         _write_tables(report, draft / "data")
         progress("Writing the report")
-        (draft / "report.html").write_text(
-            page.render_html(report, images, style.theme), encoding="utf-8"
-        )
-        (draft / "report.md").write_text(
-            page.render_markdown(
-                report, {key: f"charts/{path.name}" for key, path in images.items()}
-            ),
-            encoding="utf-8",
-        )
         summary = _summary(report, dataset, images, target.name, theme, focus or [])
-        (draft / REPORT_FILE).write_text(
-            json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
-        if target.exists():
-            shutil.rmtree(target)
-        draft.chmod(0o755)
-        draft.rename(target)
+        _write_pages(report, images, style, draft, summary)
+        _swap(draft, target)
     except BaseException:
         shutil.rmtree(draft, ignore_errors=True)
         raise
     return WrittenReport(target, summary)
+
+
+def save_takeaways(
+    explorer: Explorer, folder: Path, drafts: list[TakeawayDraft]
+) -> dict:
+    """Replace the takeaways of a written report and return its new summary.
+
+    Only the charts of new takeaways are drawn, so this takes about a second.
+    """
+
+    summary = _read_summary(folder)
+    takeaways = [_takeaway(explorer, item) for item in drafts]
+    report = replace(explorer.report, takeaways=takeaways)
+    style = build_style(explorer.dataset, THEMES[summary["theme"]])
+    draft = Path(mkdtemp(prefix=".report-", dir=folder.parent))
+    try:
+        shutil.copytree(folder, draft, dirs_exist_ok=True)
+        images = {item["id"]: draft / item["path"] for item in summary["charts"]}
+        wanted = _takeaway_charts(report, [])
+        ready = {path.stem: path for path in (draft / "charts").glob("takeaway-*.png")}
+        names = {chart.chart_id for chart in wanted}
+        for name, path in ready.items():
+            if name not in names:
+                path.unlink()
+        images |= {name: path for name, path in ready.items() if name in names}
+        missing = [chart for chart in wanted if chart.chart_id not in images]
+        images |= _draw_charts(missing, report, style, draft / "charts")
+        summary = {
+            **summary,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "takeaways": _takeaway_summaries(report),
+        }
+        _write_pages(report, images, style, draft, summary)
+        _swap(draft, folder)
+    except BaseException:
+        shutil.rmtree(draft, ignore_errors=True)
+        raise
+    return summary
+
+
+def _takeaway(explorer: Explorer, draft: TakeawayDraft) -> Takeaway:
+    text = draft.text.strip()
+    if not text:
+        raise ReportError("Write the takeaway first.")
+    answer = explorer.answer(draft.view)
+    basis = answer.basis.rstrip(".")
+    if answer.cautions:
+        basis += f". Keep in mind: {'; '.join(answer.cautions)}"
+    return Takeaway(text, answer.view, basis, answer.strength, explorer.chart_for(answer))
+
+
+def _kept_takeaway(explorer: Explorer, draft: TakeawayDraft) -> Takeaway:
+    """The words belong to the analyst, so they stay even when the data changed."""
+
+    try:
+        return _takeaway(explorer, draft)
+    except ReportError as exc:
+        return Takeaway(draft.text, draft.view, f"No chart: {exc}")
+
+
+def _saved_drafts(summary: dict) -> list[TakeawayDraft]:
+    return [
+        TakeawayDraft(text=item["text"], view=item["view"])
+        for item in summary.get("takeaways", [])
+    ]
+
+
+def _takeaway_charts(report: SessionReport, existing: list[Chart]) -> list[Chart]:
+    known = {chart.chart_id for chart in existing}
+    charts = {
+        item.chart.chart_id: item.chart
+        for item in report.takeaways
+        if item.chart and item.view.kind != "chart"
+    }
+    return [chart for key, chart in charts.items() if key not in known]
+
+
+def _takeaway_summaries(report: SessionReport) -> list[dict]:
+    return [
+        {
+            "text": item.text,
+            "view": item.view.model_dump(),
+            "basis": item.basis,
+            "strength": item.strength,
+        }
+        for item in report.takeaways
+    ]
+
+
+def _read_summary(folder: Path) -> dict:
+    try:
+        return json.loads((folder / REPORT_FILE).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        # Going on would lose the takeaways, so stop and leave the folder alone.
+        raise ReportError(f"{folder / REPORT_FILE} cannot be read: {exc}") from exc
+
+
+def _write_pages(
+    report: SessionReport, images: dict[str, Path], style: Style, folder: Path, summary: dict
+) -> None:
+    (folder / "report.html").write_text(
+        page.render_html(report, images, style.theme), encoding="utf-8"
+    )
+    (folder / "report.md").write_text(
+        page.render_markdown(
+            report, {key: f"charts/{path.name}" for key, path in images.items()}
+        ),
+        encoding="utf-8",
+    )
+    (folder / REPORT_FILE).write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def _swap(draft: Path, target: Path) -> None:
+    draft.chmod(0o755)
+    if target.exists():
+        # Move the old report aside first, so its takeaways survive a failed swap.
+        old = Path(mkdtemp(prefix=".old-", dir=target.parent))
+        target.rename(old / target.name)
+        try:
+            draft.rename(target)
+        except OSError:
+            (old / target.name).rename(target)
+            raise
+        finally:
+            shutil.rmtree(old, ignore_errors=True)
+    else:
+        draft.rename(target)
 
 
 def list_reports(output_dir: Path | str) -> list[dict]:
@@ -138,15 +264,15 @@ def list_reports(output_dir: Path | str) -> list[dict]:
 
 
 def _draw_charts(
+    charts: list[Chart],
     report: SessionReport,
     style: Style,
     directory: Path,
-    progress: Callable[[str], None],
+    progress: Callable[[str], None] = lambda message: None,
 ) -> dict[str, Path]:
     from matplotlib import rc_context
 
-    directory.mkdir(parents=True)
-    charts = [chart for section in report.sections for chart in section.charts]
+    directory.mkdir(parents=True, exist_ok=True)
     images: dict[str, Path] = {}
     with rc_context(draw.rc_params()):
         for index, chart in enumerate(charts, start=1):
@@ -169,7 +295,10 @@ def _draw_charts(
                 color=style.theme.muted,
             )
             chart.draw(figure, style)
-            path = directory / f"{index:02d}-{chart.chart_id}.png"
+            name = chart.chart_id
+            if not name.startswith("takeaway-"):
+                name = f"{index:02d}-{name}"
+            path = directory / f"{name}.png"
             figure.savefig(path, dpi=CHART_DPI, facecolor=style.theme.surface)
             images[chart.chart_id] = path
     return images
@@ -209,7 +338,8 @@ def _summary(
         "theme": theme,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "facts": dict(report.facts),
-        "insights": [
+        "takeaways": _takeaway_summaries(report),
+        "leads": [
             {"text": item.text, "basis": item.basis, "strength": item.strength}
             for item in report.insights
         ],

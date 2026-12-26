@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, FileText } from "lucide-react";
 import * as api from "../api";
+import { ExplorePanel } from "../components/ExplorePanel";
 import { Button } from "../components/ui/Button";
+import { Choice } from "../components/ui/Choice";
 import { Field, FieldShell } from "../components/ui/Field";
 import { cn } from "../lib/utils";
 import { defaultEvent, defaultSession, pastSessions, seasons } from "../lib/reportSelection.mjs";
@@ -23,6 +25,7 @@ export function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [current, setCurrent] = useState<ReportSummary | null>(null);
+  const [tab, setTab] = useState<"explore" | "report">("explore");
 
   const event = events.find((item) => item.event_name === eventName);
   const sessions = event ? pastSessions(event, new Date()) : [];
@@ -107,6 +110,11 @@ export function ReportsPage() {
     }
   }
 
+  function replaceReport(saved: ReportSummary) {
+    setReports((items) => items.map((item) => (item.report_id === saved.report_id ? saved : item)));
+    setCurrent((shown) => (shown?.report_id === saved.report_id ? saved : shown));
+  }
+
   function openReport(report: ReportSummary) {
     setCurrent(report);
     setSeason(report.query.season);
@@ -170,19 +178,9 @@ export function ReportsPage() {
           ) : (
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Session">
               {sessions.map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={item.name === sessionName}
-                  className={cn(
-                    "min-h-10 rounded-md border px-3 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                    item.name === sessionName ? "border-brand bg-teal-50 text-brand" : "border-line text-ink hover:bg-slate-100"
-                  )}
-                  onClick={() => setSessionName(item.name)}
-                >
+                <Choice key={item.name} role="radio" active={item.name === sessionName} onClick={() => setSessionName(item.name)}>
                   {item.name}
-                </button>
+                </Choice>
               ))}
             </div>
           )}
@@ -246,13 +244,25 @@ export function ReportsPage() {
                 Download
               </a>
             </div>
+            <div className="flex w-full gap-2" role="tablist" aria-label="Report view">
+              <Choice role="tab" active={tab === "explore"} onClick={() => setTab("explore")}>
+                Explore
+              </Choice>
+              <Choice role="tab" active={tab === "report"} onClick={() => setTab("report")}>
+                Report
+              </Choice>
+            </div>
           </header>
-          <iframe
-            key={`${current.report_id}-${current.created_at}`}
-            title={`${current.title} ${current.session}`}
-            src={reportUrl(current)}
-            className="block h-[85vh] w-full border-0"
-          />
+          {tab === "explore" ? (
+            <ExplorePanel key={`${current.report_id}-${current.created_at}`} report={current} onSaved={replaceReport} />
+          ) : (
+            <iframe
+              key={`${current.report_id}-${current.updated_at ?? current.created_at}`}
+              title={`${current.title} ${current.session}`}
+              src={reportUrl(current)}
+              className="block h-[85vh] w-full border-0"
+            />
+          )}
         </section>
       )}
     </div>

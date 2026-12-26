@@ -1,7 +1,7 @@
 # F1 Telemetry Charts
 
-Choose a Formula 1 session and get a complete report: the main takeaways, clear
-charts and the numbers behind them. It works for races, sprints, qualifying,
+Choose a Formula 1 session and get a complete report with clear charts and
+the numbers behind them. Then explore the session and add your own takeaways. It works for races, sprints, qualifying,
 sprint qualifying and practice, with data from
 [FastF1](https://github.com/theOehrly/Fast-F1).
 
@@ -38,6 +38,11 @@ f1tc app
 
 Choose the season, the Grand Prix and the session, then **Generate report**.
 
+In **Explore**, pick drivers and drag across the chart to choose laps or metres.
+The application gives the numbers, a first sentence and what could mislead you.
+Write your takeaway and select **Add to report**: it goes at the top of the
+report with its chart.
+
 From the command line:
 
 ```bash
@@ -67,8 +72,8 @@ network.
 | Qualifying | Pole and its margin, where the lap time came from, speed trace, track map, cut-offs, teammate gaps, ideal laps |
 | Practice | Best laps, speed trace, long runs for each compound, run plan |
 
-Each takeaway shows its basis in one line, such as the number of clean laps.
-Differences that are too small to trust are marked as too close to call. Public
+Your takeaways come first. Each one shows its basis in one line, such as the
+number of clean laps. Differences that are too small to trust are marked as too close to call. Public
 timing data does not show fuel loads or engine modes, so practice pace is always
 an estimate.
 

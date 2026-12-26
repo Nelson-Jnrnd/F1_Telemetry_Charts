@@ -164,13 +164,34 @@ def measure_pace(driver: str, times: list[float]) -> Pace | None:
     )
 
 
-def compare(faster: Pace, slower: Pace, *, minimum: int = MIN_PACE_LAPS) -> Strength:
-    """Say whether a pace difference is larger than its own uncertainty."""
+def compare(
+    faster: Pace,
+    slower: Pace,
+    *,
+    minimum: int = MIN_PACE_LAPS,
+    paired: list[float] | None = None,
+) -> Strength:
+    """Say whether a pace difference is larger than its own uncertainty.
 
-    if min(faster.laps, slower.laps) < minimum:
+    ``paired`` holds the time difference on each lap that both drivers ran. It is
+    the better measure when most laps are shared, because tyre wear and track
+    evolution then slow both drivers alike and cancel out.
+    """
+
+    shorter = min(faster.laps, slower.laps)
+    if shorter < minimum:
         return "few laps"
-    error = sqrt(faster.error**2 + slower.error**2)
+    if paired and len(paired) >= max(minimum, 0.7 * shorter):
+        error = 1.253 * stdev(paired) / sqrt(len(paired))
+    else:
+        error = sqrt(faster.error**2 + slower.error**2)
     return "clear" if slower.seconds - faster.seconds > 2 * error else "close"
+
+
+def paired_differences(first: dict[int, float], second: dict[int, float]) -> list[float]:
+    """Lap time of the second driver minus the first, on the laps both ran."""
+
+    return [second[number] - first[number] for number in sorted(first.keys() & second.keys())]
 
 
 def slope(points: list[tuple[float, float]]) -> float | None:

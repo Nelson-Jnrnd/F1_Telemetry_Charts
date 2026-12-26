@@ -72,6 +72,36 @@ class ReportApiTests(unittest.TestCase):
         self.assertIn("Not in this session: XXX", unknown["message"])
         self.assertEqual(self.client.get("/api/reports").json(), [])
 
+    def test_a_takeaway_goes_from_a_view_into_the_report(self) -> None:
+        report_id = self._run()["report"]["report_id"]
+        address = f"/api/reports/{report_id}"
+        options = self.client.get(f"{address}/explore").json()
+        self.assertEqual(options["views"][0]["kind"], "lap")
+        answer = self.client.post(f"{address}/explore", json={"kind": "lap"}).json()
+        self.assertTrue(answer["text"])
+        saved = self.client.put(
+            f"{address}/takeaways",
+            json={"takeaways": [{"text": "NOR was better there", "view": answer["view"]}]},
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json()["takeaways"][0]["text"], "NOR was better there")
+        page = self.client.get(f"{address}/files/report.html").text
+        self.assertIn("NOR was better there", page)
+        self.assertEqual(len(self.loads), 1)
+
+    def test_a_view_that_cannot_be_answered_gets_a_message(self) -> None:
+        address = f"/api/reports/{self._run()['report']['report_id']}"
+        refused = self.client.post(f"{address}/explore", json={"kind": "pace"})
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn("not available", refused.json()["detail"])
+        self.assertEqual(self.client.get("/api/reports/missing/explore").status_code, 404)
+        self.assertEqual(
+            self.client.put(
+                f"{address}/takeaways", json={"takeaways": [{"text": "", "view": {"kind": "lap"}}]}
+            ).status_code,
+            422,
+        )
+
     def test_files_outside_a_report_are_not_served(self) -> None:
         report_id = self._run()["report"]["report_id"]
         (self.root / "secret.txt").write_text("secret", encoding="utf-8")

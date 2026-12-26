@@ -36,7 +36,7 @@ With the Windows launcher, open a terminal in the project folder and run
    detailed comparisons. The top finishers are used otherwise.
 3. Select **Generate report**.
 
-The report appears below the form. **Open** shows it in its own tab and
+The session opens in **Explore**. The **Report** tab shows the page. **Open** shows it in its own tab and
 **Download** gives a ZIP file with the page, the charts and the tables. Earlier
 reports stay listed. Generating the same session again replaces its report.
 
@@ -48,9 +48,23 @@ f1tc report 2024 Bahrain FP2 Q R    # several sessions
 f1tc report 2024 Bahrain Q --drivers VER LEC --theme light --open
 ```
 
+### Explore a session
+
+1. Choose a view: **Pace**, **Gap**, **Long runs**, **Best laps** or a chart of the
+   report. Each session shows the views it has data for.
+2. Choose the drivers.
+3. Drag across the chart, or type the limits, to choose the laps or metres.
+4. Check the table and the warnings, such as different tyres or a pit stop.
+5. Change the suggested sentence as you like and select **Add to report**.
+
+**Worth a look** lists automatic observations. Select one to open its view. They
+are not part of the report. Your takeaways can be edited, reordered and deleted,
+and they stay when you generate the report again.
+
 ### Read a report
 
-- **Takeaways** come first. The small line under each one is its basis.
+- **Takeaways** come first, when you added some. The small line under each chart is
+  its basis.
 - **Too close to call** means the difference is smaller than its uncertainty.
   **Few laps** means there is not enough data to be sure.
 - **Method** at the end lists what was left out and what was assumed.

@@ -18,6 +18,7 @@ from f1_telemetry_charts.session_report.metrics import (
     ideal_lap,
     laps_by_driver,
     measure_pace,
+    paired_differences,
     plural,
     rain_share,
     sectors,
@@ -32,6 +33,7 @@ from f1_telemetry_charts.session_report.models import (
     Section,
     SessionReport,
     Table,
+    View,
 )
 from f1_telemetry_charts.session_report.style import Style
 from f1_telemetry_charts.session_report.traces import (
@@ -241,7 +243,14 @@ def _insights(data: PracticeData) -> list[Insight]:
         text += f", {gap:.3f} s ahead of {second.name}"
         if second.best.compound and second.best.compound != fastest.best.compound:
             text += f" on {second.best.compound.lower()}s"
-    insights = [Insight(text + ".", "Best valid lap; fuel loads and engine modes are unknown")]
+    pair = [item.driver for item in data.runners[:2]]
+    insights = [
+        Insight(
+            text + ".",
+            "Best valid lap; fuel loads and engine modes are unknown",
+            view=View(kind="lap", drivers=pair) if len(pair) == 2 else None,
+        )
+    ]
 
     ideal = sorted((item for item in data.runners if item.ideal), key=lambda item: item.ideal)
     if len(ideal) > 1 and ideal[0].driver != fastest.driver:
@@ -249,6 +258,7 @@ def _insights(data: PracticeData) -> list[Insight]:
             Insight(
                 f"{ideal[0].driver} had the best ideal lap ({format_lap(ideal[0].ideal)}) without putting it together.",
                 "Sum of best sectors",
+                view=View(kind="chart", chart="gap-to-fastest"),
             )
         )
     for compound, runs in list(data.runs_by_compound().items())[:2]:
@@ -256,7 +266,12 @@ def _insights(data: PracticeData) -> list[Insight]:
             continue
         first, second = runs[0], runs[1]
         gap = second.pace.seconds - first.pace.seconds
-        strength = compare(first.pace, second.pace, minimum=LONG_RUN_LAPS)
+        strength = compare(
+            first.pace,
+            second.pace,
+            minimum=LONG_RUN_LAPS,
+            paired=paired_differences(dict(first.points), dict(second.points)),
+        )
         if strength == "clear" and gap < FUEL_DOUBT_SECONDS:
             strength = "close"
         insights.append(
@@ -264,6 +279,7 @@ def _insights(data: PracticeData) -> list[Insight]:
                 f"Best {compound.lower()} long run: {first.driver}, {gap:.2f} s per lap quicker than {second.driver}.",
                 f"Median of {first.pace.laps} and {second.pace.laps} consecutive laps; fuel loads are unknown",
                 strength,
+                View(kind="runs", drivers=[first.driver, second.driver], tyre=compound),
             )
         )
     if not data.long_runs:
@@ -280,6 +296,7 @@ def _insights(data: PracticeData) -> list[Insight]:
             Insight(
                 f"{most.driver} ran the most laps ({most.laps}), {least.driver} the fewest ({least.laps}).",
                 "All laps, including in and out laps",
+                view=View(kind="chart", chart="run-plan"),
             )
         )
     return insights

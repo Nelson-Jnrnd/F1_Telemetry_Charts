@@ -265,8 +265,8 @@ class PracticeReportTests(unittest.TestCase):
         self.assertIn("fuel loads are unknown", run.basis)
 
 
-class TakeawayTests(unittest.TestCase):
-    def test_every_takeaway_has_a_basis(self) -> None:
+class LeadTests(unittest.TestCase):
+    def test_every_lead_has_a_basis(self) -> None:
         for dataset in (synthetic.race(), synthetic.qualifying(), synthetic.practice()):
             report, _ = build_report(dataset)
             self.assertTrue(report.insights)
