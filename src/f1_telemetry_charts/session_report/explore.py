@@ -75,7 +75,7 @@ class Series:
 @dataclass(frozen=True)
 class Panel:
     label: str
-    unit: str  # "lap" for lap times, "seconds" or "speed"
+    unit: str  # "lap" for lap times, "seconds", "speed", "percent" or "gear"
     series: list[Series]
 
 
@@ -625,6 +625,11 @@ class Explorer:
                     "seconds",
                     [Series(second.driver, points(delta))],
                 ),
+                *(
+                    Panel(label, unit, [Series(trace.driver, points(getattr(trace, name))) for trace in (first, second)])
+                    for label, unit, name in (("Throttle (%)", "percent", "throttle"), ("Gear", "gear", "gear"))
+                    if getattr(first, name) and getattr(second, name)
+                ),
             ],
             marks=comparison.corners,
             ranges=ranges,
@@ -662,7 +667,7 @@ class Explorer:
             title=answer.title,
             caption=answer.basis,
             draw=lambda figure, style: _draw_answer(figure, answer, style),
-            size=(11.0, 6.4 if len(answer.panels) > 1 else 5.2),
+            size=(11.0, {1: 5.2, 2: 6.4, 3: 7.6}.get(len(answer.panels), 8.8)),
         )
 
 
@@ -799,7 +804,7 @@ def _draw_answer(figure: Any, answer: Answer, style: Style) -> None:
     panels = answer.panels
     grid = figure.subplots(
         len(panels), 1, sharex=True, squeeze=False,
-        gridspec_kw={"height_ratios": [3, 1.6][: len(panels)]},
+        gridspec_kw={"height_ratios": [3, 1.6, 1.4, 1.4][: len(panels)]},
     )
     low, high = answer.x_range
     start, end = answer.view.start, answer.view.end
@@ -851,13 +856,15 @@ def _draw_answer(figure: Any, answer: Answer, style: Style) -> None:
                 linestyle=style.dash(series.driver) if len(panel.series) > 1 else "-",
                 marker="o" if panel.unit == "lap" else None, markersize=4,
             )
-        if len(panel.series) > 1:
+        if row == 0 and len(panel.series) > 1:
             axes.legend(
                 loc="lower right", bbox_to_anchor=(1, 1.03), ncols=4, frameon=False,
                 labelcolor=style.theme.ink,
             )
         if panel.unit == "lap":
             draw.lap_axis(axes.yaxis)
+        elif panel.unit == "gear":
+            axes.yaxis.get_major_locator().set_params(integer=True)
         axes.set_ylabel(panel.label)
     axes.set_xlim(low, high)
     axes.xaxis.get_major_locator().set_params(integer=True)

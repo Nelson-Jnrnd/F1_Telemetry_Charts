@@ -5,7 +5,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import sqrt
 from statistics import median, stdev
 
@@ -266,6 +266,8 @@ class Trace:
     y: list[float] | None
     # Where the sector 1 and sector 2 lines fall on the distance axis.
     sector_lines: list[float]
+    brake: list[float] = field(default_factory=list)
+    gear: list[float] = field(default_factory=list)
 
 
 def lap_trace(
@@ -332,6 +334,18 @@ def lap_trace(
             return []
         return np.interp(elapsed, clock[valid], array[valid]).tolist()
 
+    def nearest(values: list[float | None]) -> list[float]:
+        """For on/off and whole values, which have nothing in between."""
+
+        known = [index for index, value in enumerate(values) if value is not None]
+        if len(known) < 2:
+            return []
+        at = clock[known]
+        right = np.clip(np.searchsorted(at, elapsed), 1, len(known) - 1)
+        left = right - 1
+        picked = np.where(elapsed - at[left] <= at[right] - elapsed, left, right)
+        return np.array([values[index] for index in known], float)[picked].tolist()
+
     x = resample([sample.x for sample in samples])
     y = resample([sample.y for sample in samples])
     return Trace(
@@ -343,6 +357,8 @@ def lap_trace(
         x=x or None,
         y=y or None,
         sector_lines=lines,
+        brake=nearest([sample.brake for sample in samples]),
+        gear=nearest([sample.gear for sample in samples]),
     )
 
 

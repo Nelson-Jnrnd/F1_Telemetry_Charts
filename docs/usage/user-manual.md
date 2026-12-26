@@ -74,6 +74,16 @@ Race pace uses clean laps only: no first lap, no in or out laps, no safety car, 
 deleted laps and no very slow laps. It is corrected for the fuel burned during
 the race.
 
+### Charts in a report
+
+A chart is left out when the session has no data for it.
+
+| Session | Charts |
+| --- | --- |
+| Race, sprint | Positions; gap to the leader; grid, lap 1 and finish; race against the winner's average; race pace; lap times; every lap against the field; pace by sector; traffic; top speed; tyre strategy; tyre wear; pace of each stint; time in the pit lane |
+| Qualifying | Gap to the fastest lap; every quick lap; fastest laps; pedals and gears; who is faster where; sectors; time left on track; straights against corners; teammates |
+| Practice | Gap to the fastest lap; fastest laps; pedals and gears; who is faster where; sectors; time left on track; straights against corners; every quick lap; long runs by tyre; run plans |
+
 ## Charts
 
 The **Charts** page is for custom charts.

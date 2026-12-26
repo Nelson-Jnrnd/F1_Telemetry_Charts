@@ -437,7 +437,7 @@ export type ReportExploration = {
 
 export type ReportPanel = {
   label: string;
-  unit: "lap" | "seconds" | "speed";
+  unit: "lap" | "seconds" | "speed" | "percent" | "gear";
   series: { driver: string; points: [number, number | null][] }[];
 };
 

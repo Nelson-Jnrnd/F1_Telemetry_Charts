@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from f1_telemetry_charts.data.models import DriverMetadata, LapRecord, SessionDataset
-from f1_telemetry_charts.session_report import draw
+from f1_telemetry_charts.session_report import draw, field_charts
 from f1_telemetry_charts.session_report.metrics import (
     Pace,
     best_lap,
@@ -210,6 +210,18 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
                             (11.0, 7.2),
                         ),
                         *(comparison_charts(comparison, style) if comparison else []),
+                        *field_charts.best_sector_chart([item.best for item in data.runners], style),
+                        *field_charts.ideal_chart(
+                            [
+                                (item.driver, item.best.lap_time_seconds, item.ideal)
+                                for item in data.runners
+                                if item.ideal
+                            ],
+                            style,
+                            " of the session",
+                        ),
+                        *field_charts.speed_chart(dataset, [item.best for item in data.runners], style),
+                        *field_charts.attempts_chart(dataset.laps, style, []),
                     ],
                     tables=[_classification(data)],
                 ),

@@ -31,7 +31,8 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
 
   const [low, high] = answer.x_range;
   const byLap = answer.panels[0]?.unit !== "speed";
-  const heights = answer.panels.length > 1 ? [200, 96] : [240];
+  const heights = answer.panels.length > 1 ? answer.panels.map((_, index) => [200, 96, 80, 80][index]) : [240];
+  const tops = heights.map((_, index) => TOP + heights.slice(0, index).reduce((sum, value) => sum + value + GAP, 0));
   const height = TOP + heights.reduce((sum, value) => sum + value, 0) + GAP * (heights.length - 1) + BOTTOM;
   const plot = Math.max(width - LEFT - RIGHT, 1);
   const x = (value: number) => LEFT + ((value - low) / (high - low || 1)) * plot;
@@ -115,7 +116,7 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
               <PanelLines
                 key={panel.label}
                 panel={panel}
-                top={TOP + (index ? heights[0] + GAP : 0)}
+                top={tops[index]}
                 height={heights[index]}
                 right={width - RIGHT}
                 x={x}
@@ -124,11 +125,11 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
             ))}
             <rect x={x(low)} y={TOP} width={Math.max(x(start) - x(low), 0)} height={height - TOP - BOTTOM} fill="#f5f7fa" opacity="0.78" />
             <rect x={x(end)} y={TOP} width={Math.max(x(high) - x(end), 0)} height={height - TOP - BOTTOM} fill="#f5f7fa" opacity="0.78" />
-            {answer.panels.length > 1 && (
-              <text x={LEFT} y={TOP + heights[0] + GAP - 8} className="fill-muted text-[12px]">
-                {answer.panels[1].label}
+            {answer.panels.slice(1).map((panel, index) => (
+              <text key={panel.label} x={LEFT} y={tops[index + 1] - 8} className="fill-muted text-[12px]">
+                {panel.label}
               </text>
-            )}
+            ))}
             {[start, end].map((edge, index) => (
               <line key={index} x1={x(edge)} x2={x(edge)} y1={TOP} y2={height - BOTTOM} stroke="#2563eb" strokeWidth="2" />
             ))}

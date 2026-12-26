@@ -8,7 +8,7 @@ from statistics import median
 from typing import Any
 
 from f1_telemetry_charts.data.models import DriverMetadata, LapRecord, SessionDataset
-from f1_telemetry_charts.session_report import draw
+from f1_telemetry_charts.session_report import draw, race_charts
 from f1_telemetry_charts.session_report.metrics import (
     MIN_PACE_LAPS,
     MIN_STINT_LAPS,
@@ -258,19 +258,33 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
         Section(
             "result",
             "Result",
-            charts=_position_charts(race, style),
+            charts=[
+                *_position_charts(race, style),
+                *race_charts.places_chart(race, style),
+                *race_charts.trace_chart(race, style),
+            ],
             tables=[_result_table(race, stops)],
         ),
         Section(
             "pace",
             "Race pace",
-            charts=_pace_charts(race, style, shown),
+            charts=[
+                *_pace_charts(race, style, shown),
+                *race_charts.lap_map_chart(race, style),
+                *race_charts.sector_chart(race, style),
+                *race_charts.traffic_chart(race, style),
+                *race_charts.speed_chart(race, style),
+            ],
             tables=[*([_pace_table(race)] if race.pace else []), *_teammate_tables(race)],
         ),
         Section(
             "strategy",
             "Strategy and tyres",
-            charts=_strategy_charts(race, style),
+            charts=[
+                *_strategy_charts(race, style),
+                *race_charts.stint_chart(race, style),
+                *race_charts.stop_chart(race, style),
+            ],
             tables=[*_stop_tables(race), *_wear_tables(race)],
         ),
     ]

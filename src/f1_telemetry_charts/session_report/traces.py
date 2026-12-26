@@ -81,6 +81,16 @@ def comparison_charts(comparison: LapComparison, style: Style) -> list[Chart]:
             (11.0, 6.8),
         )
     ]
+    if all(trace.throttle and trace.gear for trace in (comparison.first, comparison.second)):
+        charts.append(
+            Chart(
+                "pedals",
+                f"Pedals and gears: {names}",
+                "Throttle, brake and gear along the lap. The brake signal is only on or off.",
+                lambda figure, _: _draw_pedals(figure, comparison, style),
+                (11.0, 6.8),
+            )
+        )
     if comparison.first.x and comparison.first.y:
         charts.append(
             Chart(
@@ -128,6 +138,43 @@ def _draw_traces(figure: Any, comparison: LapComparison, style: Style) -> None:
     bottom.set_ylabel(f"{second.driver} gap (s)")
     bottom.set_xlabel("Distance (m)")
     bottom.set_xlim(0, first.distance[-1])
+
+
+def _draw_pedals(figure: Any, comparison: LapComparison, style: Style) -> None:
+    throttle, brake, gear = figure.subplots(
+        3, 1, sharex=True, gridspec_kw={"height_ratios": [2, 0.8, 2]}
+    )
+    traces = (comparison.first, comparison.second)
+    colors = _pair_colors(comparison, style)
+    for axes in (throttle, brake, gear):
+        draw.style_axes(axes, style, grid="none" if axes is brake else "y")
+        for _, distance in comparison.corners:
+            axes.axvline(distance, color=style.theme.grid, linewidth=0.8, zorder=0)
+    for row, (trace, color, dash) in enumerate(zip(traces, colors, ("-", (0, (4, 1.6))), strict=True)):
+        throttle.plot(trace.distance, trace.throttle, color=color, linestyle=dash, linewidth=1.6, label=trace.driver)
+        gear.step(trace.distance, trace.gear, where="mid", color=color, linestyle=dash, linewidth=1.6)
+        if trace.brake:
+            brake.fill_between(
+                trace.distance, row - 0.38, row + 0.38,
+                where=[value > 0.5 for value in trace.brake], color=color, linewidth=0, step="mid",
+            )
+    for label, distance in comparison.corners:
+        throttle.annotate(
+            label, (distance, 1.0), xycoords=("data", "axes fraction"), xytext=(0, 3),
+            textcoords="offset points", ha="center", color=style.theme.muted, fontsize=9,
+        )
+    throttle.set_ylabel("Throttle (%)")
+    throttle.legend(
+        loc="lower right", bbox_to_anchor=(1, 1.08), ncols=2, frameon=False,
+        labelcolor=style.theme.ink,
+    )
+    brake.set_yticks([0, 1], [trace.driver for trace in traces])
+    brake.set_ylim(1.6, -0.6)
+    brake.set_ylabel("Brake")
+    gear.set_ylabel("Gear")
+    gear.yaxis.get_major_locator().set_params(integer=True)
+    gear.set_xlabel("Distance (m)")
+    gear.set_xlim(0, comparison.first.distance[-1])
 
 
 def _rotate(

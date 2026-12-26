@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from f1_telemetry_charts.data.models import DriverMetadata, LapRecord, SessionDataset
-from f1_telemetry_charts.session_report import draw
+from f1_telemetry_charts.session_report import draw, field_charts
 from f1_telemetry_charts.session_report.metrics import (
     best_lap,
     format_lap,
@@ -133,6 +133,7 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
     chosen = [data.by_driver[code] for code in focus if code in data.by_driver]
     pair = (chosen + [item for item in data.entries if item not in chosen])[:2]
     comparison = _compare(data, pair)
+    best_laps = [item.lap for item in data.entries if item.lap]
     pole = data.entries[0]
     facts = [
         ("Pole", pole.name),
@@ -143,16 +144,39 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
         Section(
             "result",
             "Result",
-            charts=_result_charts(data, style),
+            charts=[
+                *_result_charts(data, style),
+                *field_charts.attempts_chart(dataset.laps, style, _segment_times(data)),
+            ],
             tables=[_result_table(data)],
         ),
         Section(
             "lap",
             "Where the time is",
-            charts=comparison_charts(comparison, style) if comparison else [],
+            charts=[
+                *(comparison_charts(comparison, style) if comparison else []),
+                *field_charts.best_sector_chart(best_laps, style),
+                *field_charts.ideal_chart(
+                    [(item.driver, item.time, item.ideal) for item in data.entries if item.time and item.ideal],
+                    style,
+                    " in the last segment they ran",
+                ),
+                *field_charts.speed_chart(dataset, best_laps, style),
+            ],
             tables=[_sector_table(data)],
         ),
-        Section("teams", "Teammates", tables=_teammate_tables(data)),
+        Section(
+            "teams",
+            "Teammates",
+            charts=field_charts.teammate_chart(
+                [
+                    (faster.driver, slower.driver, gap, data.name(segment))
+                    for gap, segment, faster, slower in _teammate_gaps(data)
+                ],
+                style,
+            ),
+            tables=_teammate_tables(data),
+        ),
     ]
     return SessionReport(
         title=f"{dataset.metadata.event} {dataset.metadata.season}",
@@ -163,6 +187,29 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
         sections=[section for section in sections if section.charts or section.tables],
         notes=_notes(data, comparison is not None),
     )
+
+
+def _segment_times(data: QualifyingData) -> list[tuple[str, float, float]]:
+    """When each segment ran, from the first lap start to the last lap end."""
+
+    result = []
+    for segment in SEGMENTS:
+        laps = [
+            lap for lap in data.dataset.laps
+            if lap.qualifying_segment == segment
+            and lap.lap_start_time_seconds is not None
+            and lap.lap_end_time_seconds is not None
+            and lap.lap_time_seconds
+        ]
+        if laps:
+            result.append(
+                (
+                    data.name(segment),
+                    min(lap.lap_start_time_seconds for lap in laps),
+                    max(lap.lap_end_time_seconds for lap in laps),
+                )
+            )
+    return result
 
 
 def _compare(data: QualifyingData, pair: list[Qualifier]) -> LapComparison | None:

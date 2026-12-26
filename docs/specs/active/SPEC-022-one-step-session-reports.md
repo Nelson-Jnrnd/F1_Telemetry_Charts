@@ -99,7 +99,9 @@ A Formula 1 analyst or fan who works on a local machine.
 
 - **Statement:** A race report must cover the result, places gained, race pace
   corrected for fuel, neutralisations, strategies, pit stops, tyre wear and
-  places changed through pit stops.
+  places changed through pit stops. When the data exists, its charts must also
+  show the start, the race against the winner's average, every lap against the
+  field, the pace of each stint and sector, traffic, pit-lane times and top speed.
 - **Rationale:** These answer how and why the race was won.
 - **Acceptance criteria:** Known values placed in a synthetic race are found.
 - **Verification method:** Automated test.
@@ -109,7 +111,8 @@ A Formula 1 analyst or fan who works on a local machine.
 
 - **Statement:** A qualifying report must cover pole and its margin, the sector
   and track zones where the time came from, the cut-off margins, teammate gaps
-  and ideal laps.
+  and ideal laps. When the data exists, its charts must also show pedals and
+  gears, every quick lap, and straight-line against corner speed.
 - **Rationale:** These answer where the lap time came from.
 - **Acceptance criteria:** Known values placed in a synthetic session are found.
 - **Verification method:** Automated test.
@@ -118,7 +121,8 @@ A Formula 1 analyst or fan who works on a local machine.
 ### REQ-005: Practice content
 
 - **Statement:** A practice report must cover the best laps, long runs by
-  compound and the run plan, and must say that fuel loads are unknown.
+  compound and the run plan, and must say that fuel loads are unknown. When the
+  data exists, it must have the same best-lap charts as qualifying.
 - **Rationale:** Practice pace is easy to over-read.
 - **Acceptance criteria:** Long-run differences under 0.3 s per lap are marked
   as close.
@@ -327,9 +331,9 @@ specification by merging its pull request.
 | -------------- | -------------------- | ------------------- | ----------------------------- | ----------------- | ------------ |
 | REQ-001 | Report from three values | Automated test | `tests.test_cli`, `tests.test_workbench_api` | `tests/` | |
 | REQ-002 | All session types | Automated test | `tests.test_session_report` | `tests/` | |
-| REQ-003 | Known race values found | Automated test | `RaceReportTests` | `tests/test_session_report.py` | |
-| REQ-004 | Known qualifying values found | Automated test | `QualifyingReportTests` | `tests/test_session_report.py` | |
-| REQ-005 | Close long runs marked | Automated test | `PracticeReportTests` | `tests/test_session_report.py` | |
+| REQ-003 | Known race values found | Automated test | `RaceReportTests`, `RaceChartTests` | `tests/test_session_report.py`, `tests/test_report_charts.py` | |
+| REQ-004 | Known qualifying values found | Automated test | `QualifyingReportTests`, `BestLapChartTests` | `tests/test_session_report.py`, `tests/test_report_charts.py` | |
+| REQ-005 | Close long runs marked, charts present | Automated test | `PracticeReportTests`, `BestLapChartTests` | `tests/test_session_report.py`, `tests/test_report_charts.py` | |
 | REQ-006 | Basis and strength present | Automated test | `test_every_lead_has_a_basis` | `tests/test_session_report.py` | |
 | REQ-007 | Exclusions applied | Automated test | `MetricTests` | `tests/test_session_report.py` | |
 | REQ-008 | Old analyses open | Automated test | `test_analysis_saved_with_retired_review_fields_still_opens` | `tests/test_analysis_workspace.py` | |
@@ -381,9 +385,9 @@ stay available as custom charts.
 | -------------- | ------------------ | ------------------------------ | ---- | ------ |
 | REQ-001 | CLI, API | `cli.py`, `ui/reports.py` | `test_cli.py`, `test_workbench_api.py` | Implemented |
 | REQ-002 | Report service | `session_report/service.py` | `test_session_report.py` | Implemented |
-| REQ-003 | Race | `session_report/race.py` | `test_session_report.py` | Implemented |
-| REQ-004 | Qualifying | `session_report/qualifying.py`, `traces.py` | `test_session_report.py` | Implemented |
-| REQ-005 | Practice | `session_report/practice.py` | `test_session_report.py` | Implemented |
+| REQ-003 | Race | `session_report/race.py`, `race_charts.py` | `test_session_report.py` | Implemented |
+| REQ-004 | Qualifying | `session_report/qualifying.py`, `field_charts.py`, `traces.py` | `test_session_report.py` | Implemented |
+| REQ-005 | Practice | `session_report/practice.py`, `field_charts.py` | `test_session_report.py` | Implemented |
 | REQ-006 | Takeaways | `session_report/models.py`, `metrics.compare` | `test_session_report.py` | Implemented |
 | REQ-007 | Lap selection | `metrics.clean_laps` | `test_session_report.py` | Implemented |
 | REQ-008 | Workspace | `analysis/workspace.py` | `test_analysis_workspace.py` | Implemented |
@@ -433,6 +437,8 @@ stay available as custom charts.
   folder to a report with three takeaways. It led to narrow charts for phones,
   folded long tables, a takeaway chart that shows the chosen part large, and a
   form that folds away once a report exists.
+- **More charts, 2026-12-26:** the owner asked for more charts. The choice of
+  charts is an assumption: the questions a race analyst asks first.
 - **Browser check:** a report was built and read at 1440 px and at 390 px, with no
   horizontal overflow and no page errors.
 

@@ -6,7 +6,7 @@ export function toggleDriver(drivers, code, view) {
 }
 
 export function formatValue(value, unit) {
-  if (unit === "speed") return `${Math.round(value)}`;
+  if (unit === "speed" || unit === "percent" || unit === "gear") return `${Math.round(value)}`;
   if (unit === "seconds") return `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
   const tenths = Math.round(value * 10);
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
