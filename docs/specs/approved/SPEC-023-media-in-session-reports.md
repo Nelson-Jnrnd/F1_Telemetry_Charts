@@ -2,10 +2,10 @@
 doc_type: spec
 spec_id: SPEC-023
 title: Media in Session Reports
-status: In Review
+status: Approved
 owner: Nelson Jeanrenaud
 related_issue:
-related_prs: []
+related_prs: [2]
 delivery_refs: []
 affected_components:
   - session_report
@@ -27,9 +27,8 @@ last_verified_at: 2026-12-26
 ## Summary
 
 A takeaway can hold a video or an image, inside the report file. The application
-makes an onboard view from telemetry, accepts the analyst's own files, and
-searches social networks for posts about the session. The analyst chooses and
-adds the files.
+accepts the analyst's own files, and searches social networks for posts about the
+session. The analyst chooses and adds the files.
 
 ## Context
 
@@ -53,10 +52,8 @@ Checked on 2026-12-26:
 
 Both searches were tried on 2026-12-26 and answered without a sign-in. For the
 Dutch Grand Prix of 2026 they gave images and videos, including two video
-posts whose text names an onboard. Many posts repeat official F1 content, which stays protected.
-
-A prototype of the rebuilt onboard was made from Bahrain 2022 qualifying. A
-video of 10.6 s is 0.34 MB and adds 0.5 MB to the report.
+posts whose text names an onboard. Many posts repeat official F1 content, which
+stays protected.
 
 ## Problem statement
 
@@ -66,7 +63,6 @@ needs other tools, and official footage may not be copied.
 ## Goals
 
 - Show the moment of a takeaway in the report itself.
-- Give every best-lap comparison a video without outside footage.
 - Make it quick to find and add media that people share.
 
 ## Non-goals
@@ -76,40 +72,15 @@ needs other tools, and official footage may not be copied.
 - Reading team radio.
 - Deciding whether the analyst may use a file.
 - Media outside takeaways.
-- A rebuilt onboard for race laps other than the best lap, or for more than two
-  cars.
+- An onboard view rebuilt from telemetry. The owner left it out of this version on
+  2026-12-26. It can come later with its own specification. REQ-001, REQ-002 and
+  NFR-002 described it and are not used.
 
 ## Users or actors
 
 The analyst described in SPEC-022.
 
 ## Functional requirements
-
-### REQ-001: Rebuilt onboard
-
-- **Statement:** For a takeaway that compares two best laps over a range, the
-  system must be able to make a video of that range from telemetry. The view is
-  from the slower car. Both cars start level at the start of the range, and the
-  video shows both speeds, gears, throttle, brakes and the time between the
-  cars.
-- **Rationale:** It shows any moment, needs no outside footage, and shows a gap
-  that a real onboard does not.
-- **Acceptance criteria:** The time between the cars at the end of the video
-  equals the gain given by the takeaway within 0.02 s, and the video lasts as
-  long as the slower car needs for the range.
-- **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
-
-### REQ-002: Rebuilt video is labelled
-
-- **Statement:** A rebuilt video must say, in the picture and in its caption,
-  that it was rebuilt from telemetry and is not TV footage. The caption must say
-  that track width, racing line and scenery are not in the data.
-- **Rationale:** A reader must not take a drawing for real footage.
-- **Acceptance criteria:** Both texts are present in every rebuilt video and its
-  caption.
-- **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
 
 ### REQ-003: The analyst's own files
 
@@ -207,15 +178,6 @@ The analyst described in SPEC-022.
 - **Verification method:** Automated test
 - **Evidence location:** Filled at implementation
 
-### NFR-002: Speed
-
-- **Statement:** A rebuilt video of 10 seconds must be ready in less than 30 s
-  on a machine with four cores.
-- **Rationale:** Exploring must stay quick.
-- **Acceptance criteria:** The measured time is under the limit.
-- **Verification method:** Command run
-- **Evidence location:** Filled at implementation
-
 ## Security and privacy considerations
 
 ### SEC-001: Safe files
@@ -266,8 +228,8 @@ The analyst described in SPEC-022.
 
 ### API-001: Media operations
 
-- **Statement:** The local API must make a rebuilt video, receive a file, cut
-  it, remove it and search the networks. Each problem returns a plain message.
+- **Statement:** The local API must receive a file, cut it, remove it and
+  search the networks. Each problem returns a plain message.
 - **Rationale:** The application needs it.
 - **Acceptance criteria:** Every operation has a test.
 - **Verification method:** Automated test
@@ -277,11 +239,11 @@ The analyst described in SPEC-022.
 
 ### UX-001: Add media in Explore
 
-- **Statement:** The takeaway form in Explore must offer "Rebuilt onboard", "My
-  file" and "Search networks". It must work on a screen 390 px wide, and show
+- **Statement:** The takeaway form in Explore must offer "My file" and
+  "Search networks". It must work on a screen 390 px wide, and show
   the media before the takeaway is saved.
 - **Rationale:** The analyst writes takeaways there, often on a phone.
-- **Acceptance criteria:** The three ways work at 390 px and 1440 px without
+- **Acceptance criteria:** Both ways work at 390 px and 1440 px without
   horizontal scrolling of the page.
 - **Verification method:** Browser check
 - **Evidence location:** Filled at implementation
@@ -300,7 +262,6 @@ The analyst described in SPEC-022.
 
 ## Edge cases
 
-- A lap without positions has no rebuilt onboard, and the choice says why.
 - A video turned by a phone is shown the right way up.
 - A clip that ends before the range is cut at its end, with a message.
 - An older session can have no posts, because these networks are recent.
@@ -313,8 +274,6 @@ All requirements above pass their verification.
 
 | Requirement ID | Acceptance criterion | Verification method | Test / command / manual check | Evidence location | PR reference |
 | -------------- | -------------------- | ------------------- | ----------------------------- | ----------------- | ------------ |
-| REQ-001 | Rebuilt onboard | Automated test | Filled at implementation | | |
-| REQ-002 | Rebuilt video is labelled | Automated test | Filled at implementation | | |
 | REQ-003 | The analyst's own files | Automated test and browser check | Filled at implementation | | |
 | REQ-004 | Cut to the right moment | Automated test | Filled at implementation | | |
 | REQ-005 | Search on social networks | Automated test with recorded replies | Filled at implementation | | |
@@ -323,7 +282,6 @@ All requirements above pass their verification.
 | REQ-008 | Source under the media | Automated test | Filled at implementation | | |
 | REQ-009 | Media is kept | Automated test | Filled at implementation | | |
 | NFR-001 | Small files | Automated test | Filled at implementation | | |
-| NFR-002 | Speed | Command run | Filled at implementation | | |
 | SEC-001 | Safe files | Automated test | Filled at implementation | | |
 | SEC-002 | Safe search results | Automated test | Filled at implementation | | |
 | DATA-001 | Portable media | Automated test and browser check | Filled at implementation | | |
@@ -348,7 +306,8 @@ None.
 
 ## Human decisions required
 
-- [ ] Approve this specification by merging its pull request.
+- [x] Approve this specification. Approved by the owner on 2026-12-26 in the project
+      chat, without the rebuilt onboard. Pull request 2 records it.
 
 ## Conflict check
 
@@ -359,8 +318,6 @@ the page stays self-contained. This specification adds media to it.
 
 | Requirement ID | Design / component | Implementation (file/function) | Test | Status |
 | -------------- | ------------------ | ------------------------------ | ---- | ------ |
-| REQ-001 | Filled at implementation | | | Not started |
-| REQ-002 | Filled at implementation | | | Not started |
 | REQ-003 | Filled at implementation | | | Not started |
 | REQ-004 | Filled at implementation | | | Not started |
 | REQ-005 | Filled at implementation | | | Not started |
@@ -369,7 +326,6 @@ the page stays self-contained. This specification adds media to it.
 | REQ-008 | Filled at implementation | | | Not started |
 | REQ-009 | Filled at implementation | | | Not started |
 | NFR-001 | Filled at implementation | | | Not started |
-| NFR-002 | Filled at implementation | | | Not started |
 | SEC-001 | Filled at implementation | | | Not started |
 | SEC-002 | Filled at implementation | | | Not started |
 | DATA-001 | Filled at implementation | | | Not started |
@@ -400,4 +356,4 @@ None.
 - [x] Open questions are resolved or explicitly deferred.
 - [x] Verification matrix covers every requirement.
 - [x] Conflict check completed.
-- [ ] Human approval recorded before status set to Approved.
+- [x] Human approval recorded before status set to Approved.
