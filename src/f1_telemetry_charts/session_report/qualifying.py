@@ -400,7 +400,7 @@ def _notes(data: QualifyingData, has_traces: bool) -> list[str]:
     notes = [f"{plural(deleted, 'deleted lap')} excluded."] if deleted else []
     if has_traces:
         notes.append(
-            "Telemetry distance is integrated from speed. Local gains of a few hundredths are within its error; sector times are exact."
+            "Telemetry distance is integrated from speed. The gap between two laps is exact at the sector lines; between them, a few hundredths are within its error."
         )
     else:
         notes.append("No detailed telemetry was available for the two fastest laps.")

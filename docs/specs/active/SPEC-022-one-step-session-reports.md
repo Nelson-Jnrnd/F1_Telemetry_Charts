@@ -352,6 +352,15 @@ stay available as custom charts.
 - **Assumption, traffic:** a lap that starts less than 2 s behind another car is
   in traffic.
 - **Speed:** full-size synthetic sessions take 1 to 2 s to turn into reports.
+- **Real sessions:** checked on 2026-12-26 with FastF1: Bahrain 2022 (FP1, FP2,
+  qualifying, race), São Paulo 2022 (sprint, race), Belgium 2021 (qualifying,
+  three-lap race) and Turkey 2021 (wet race). Winners, margins, pole times and
+  safety car laps matched. This check fixed the time gap between two laps, a
+  crash without lap data, and strategy text without tyre data. Seasons from 2023
+  need a Formula 1 account, so they were not checked.
+- **Addition, sign-in:** `f1tc login` hands over to the FastF1 sign-in, because
+  REQ-001 cannot work for recent seasons without it. The application stores no
+  password. The sign-in itself was not tested with an account.
 - **Browser check:** a report was built and read at 1440 px and at 390 px, with no
   horizontal overflow and no page errors.
 

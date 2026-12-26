@@ -243,15 +243,19 @@ class Trace:
     elapsed: list[float]
     x: list[float] | None
     y: list[float] | None
+    # Where the sector 1 and sector 2 lines fall on the distance axis.
+    sector_lines: list[float]
 
 
 def lap_trace(
-    dataset: SessionDataset, lap: LapRecord, length_m: float | None = None
+    dataset: SessionDataset, lap: LapRecord, reference: Trace | None = None
 ) -> Trace | None:
-    """Rebuild a lap on a shared distance axis.
+    """Rebuild a lap on a distance axis that starts and ends on the line.
 
     Distance comes from integrating speed, so two laps of the same circuit end
-    a few metres apart. Each lap is scaled to one common length.
+    a few metres apart. With a reference, the lap is stretched so that its
+    start, sector lines and finish fall where they fall on the reference lap.
+    The time between two laps is then exact at each of those points.
     """
 
     import numpy as np
@@ -273,22 +277,39 @@ def lap_trace(
     clock = np.array([sample.session_time_seconds for sample in samples])
     start = lap.lap_start_time_seconds
     clock = clock - (clock[0] if start is None else start)
-    raw = np.array([sample.distance_m for sample in samples])
-    # Samples rarely fall exactly on the line. Extend to the measured lap time
-    # so that the delta between two laps ends on their real gap.
-    finish = raw[-1] + samples[-1].speed_kph / 3.6 * max(lap_time - clock[-1], 0.0)
-    if finish <= 0:
+    speed = np.array([sample.speed_kph for sample in samples]) / 3.6
+    # Samples start and stop up to 0.3 s away from the line, which is 25 m at
+    # full speed. Integrate from line to line, not from sample to sample.
+    inside = clock[(clock > 0) & (clock < lap_time)]
+    times = np.concatenate([[0.0], inside, [lap_time]])
+    speeds = np.interp(times, clock, speed)
+    steps = np.diff(times) * (speeds[1:] + speeds[:-1]) / 2
+    distance = np.concatenate([[0.0], np.cumsum(steps)])
+    if distance[-1] <= 0:
         return None
-    length = length_m or float(finish)
-    distance = raw * length / finish
-    grid = np.arange(0.0, length, 10.0)
+
+    lines: list[float] = []
+    if lap.sector_1_time_seconds and lap.sector_2_time_seconds:
+        first = lap.sector_1_time_seconds
+        lines = np.interp(
+            [first, first + lap.sector_2_time_seconds], times, distance
+        ).tolist()
+    if reference is not None:
+        measured, target = [0.0, distance[-1]], [0.0, reference.distance[-1]]
+        if len(lines) == len(reference.sector_lines) == 2 and 0 < lines[0] < lines[1] < measured[1]:
+            measured[1:1], target[1:1] = lines, reference.sector_lines
+            lines = list(reference.sector_lines)
+        distance = np.interp(distance, measured, target)
+    length = float(distance[-1])
+    grid = np.append(np.arange(0.0, length, 10.0), length)
+    elapsed = np.interp(grid, distance, times)
 
     def resample(values: list[float | None]) -> list[float]:
         array = np.array([np.nan if value is None else value for value in values], float)
         valid = ~np.isnan(array)
         if valid.sum() < 2:
             return []
-        return np.interp(grid, distance[valid], array[valid]).tolist()
+        return np.interp(elapsed, clock[valid], array[valid]).tolist()
 
     x = resample([sample.x for sample in samples])
     y = resample([sample.y for sample in samples])
@@ -297,11 +318,10 @@ def lap_trace(
         distance=grid.tolist(),
         speed=resample([sample.speed_kph for sample in samples]),
         throttle=resample([sample.throttle_percent for sample in samples]),
-        elapsed=np.interp(
-            grid, [0.0, *distance, length], [0.0, *clock, lap_time]
-        ).tolist(),
+        elapsed=elapsed.tolist(),
         x=x or None,
         y=y or None,
+        sector_lines=lines,
     )
 
 

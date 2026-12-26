@@ -16,6 +16,18 @@ python -m pip install -e .
 On Windows, you can double-click `Launch F1 Telemetry Charts.cmd` instead. It
 installs everything the first time and starts the application.
 
+## Sign in to Formula 1
+
+Formula 1 asks for an account to download most seasons, including the current one.
+Sign in once:
+
+```bash
+f1tc login
+```
+
+FastF1 does the sign-in and keeps an access token on this computer. The 2021 and
+2022 seasons work without an account.
+
 ## Get a report
 
 In the application:

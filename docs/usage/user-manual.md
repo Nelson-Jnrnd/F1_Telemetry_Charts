@@ -14,6 +14,21 @@ The application opens at `http://127.0.0.1:8000`. Use `--port` to change the por
 `--reports` to change the reports folder and `--no-browser` to start it without
 opening a page. It listens only on this computer unless you change `--host`.
 
+## Sign in to Formula 1
+
+Formula 1 asks for an account to download most seasons, including the current one.
+Sign in once:
+
+```bash
+f1tc login
+```
+
+FastF1 does the sign-in and keeps an access token on this computer. The 2021 and
+2022 seasons work without an account.
+
+With the Windows launcher, open a terminal in the project folder and run
+`.venv\Scripts\f1tc login`.
+
 ## Reports
 
 1. Choose the season, the Grand Prix and the session.
@@ -67,5 +82,7 @@ you trust.
   the event and the session.
 - **The timing source has no laps for this session yet.** Data usually appears
   30 to 120 minutes after a session ends.
+- **FastF1 got no lap data.** Run `f1tc login`, then try again. If you are signed
+  in, wait until the session data is published.
 - **FastF1 could not load the session.** Check the event name and the connection.
   With `--offline`, the session must have been loaded before.

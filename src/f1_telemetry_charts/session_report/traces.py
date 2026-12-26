@@ -58,11 +58,9 @@ def compare_laps(
     own = lap_trace(dataset, first)
     if own is None:
         return None
-    other = lap_trace(dataset, second, own.distance[-1] + 10.0)
+    other = lap_trace(dataset, second, own)
     if other is None:
         return None
-    points = min(len(own.distance), len(other.distance))
-    own, other = _cut(own, points), _cut(other, points)
     corners = [
         (corner.label, corner.distance_m)
         for corner in (dataset.circuit_info.corners if dataset.circuit_info else [])
@@ -70,18 +68,6 @@ def compare_laps(
     ]
     rotation = dataset.circuit_info.rotation_degrees if dataset.circuit_info else None
     return LapComparison(own, other, corners, rotation or 0.0)
-
-
-def _cut(trace: Trace, points: int) -> Trace:
-    return Trace(
-        driver=trace.driver,
-        distance=trace.distance[:points],
-        speed=trace.speed[:points],
-        throttle=trace.throttle[:points],
-        elapsed=trace.elapsed[:points],
-        x=trace.x[:points] if trace.x else None,
-        y=trace.y[:points] if trace.y else None,
-    )
 
 
 def comparison_charts(comparison: LapComparison, style: Style) -> list[Chart]:

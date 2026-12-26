@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 import webbrowser
 from pathlib import Path
@@ -91,6 +93,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--json", action="store_true", help="Print the result as JSON.")
 
+    subparsers.add_parser(
+        "login",
+        help="Sign in to a Formula 1 account, which most seasons now need.",
+    )
+
     app_parser = subparsers.add_parser("app", help="Start the local application.")
     app_parser.add_argument("--host", default="127.0.0.1", help="Bind host.")
     app_parser.add_argument("--port", type=int, default=8000, help="Bind port.")
@@ -114,6 +121,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.file is None and (args.season is None or args.event is None):
             parser.error("report needs a season and an event, for example: f1tc report 2024 Bahrain R")
         return _report_command(args)
+    if args.command == "login":
+        return _login_command()
     if args.command == "app":
         return _app_command(args)
 
@@ -205,6 +214,13 @@ def _report_command(args: argparse.Namespace) -> int:
     return 1 if any(item["status"] == "failed" for item in results) else 0
 
 
+def _login_command() -> int:
+    """Let FastF1 ask for the account. It stores a token, not the password."""
+
+    command = [sys.executable, "-m", "fastf1", "auth", "f1tv", "--authenticate"]
+    return subprocess.run(command, check=False).returncode
+
+
 def _app_command(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -212,6 +228,9 @@ def _app_command(args: argparse.Namespace) -> int:
 
     url = f"http://{args.host}:{args.port}"
     print(f"F1 Telemetry Charts: {url}")
+    # Without a sign-in, FastF1 would ask for a password in this window while the
+    # page waits. No input makes it fail at once, and the page says what to do.
+    sys.stdin = open(os.devnull, encoding="utf-8")
     if not args.no_browser:
         Timer(1.0, webbrowser.open, [url]).start()
     uvicorn.run(

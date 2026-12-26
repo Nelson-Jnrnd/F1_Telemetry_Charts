@@ -81,6 +81,27 @@ class FastF1GatewayTests(unittest.TestCase):
         self.assertEqual(dataset.circuit_info.corners[1].distance_m, 125.0)
         self.assertEqual(dataset.missing_data[0].field, "telemetry")
 
+    def test_missing_lap_data_is_a_clear_error(self) -> None:
+        class DataNotLoadedError(Exception):
+            pass
+
+        class EmptySession:
+            def load(self, **_: object) -> None:
+                return None
+
+            @property
+            def laps(self) -> object:
+                raise DataNotLoadedError("not loaded")
+
+        fake = _fake_fastf1_module()
+        fake.get_session = lambda *_: EmptySession()
+        query = SessionQuery(season=2024, event="Bahrain", session="R", drivers=["*"])
+        with tempfile.TemporaryDirectory() as folder, patch.dict("sys.modules", {"fastf1": fake}):
+            with self.assertRaisesRegex(DataGatewayError, "no lap data for 2024 Bahrain R"):
+                FastF1SessionGateway(folder).load_session(query)
+            with self.assertRaisesRegex(DataGatewayError, "not in the FastF1 cache"):
+                FastF1SessionGateway(folder, cache_only=True).load_session(query)
+
     def test_fastf1_gateway_always_loads_race_control_messages(self) -> None:
         # FastF1 cannot classify practice or flag deleted laps without them.
         fake_fastf1 = _fake_fastf1_module()

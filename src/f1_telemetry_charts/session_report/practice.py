@@ -435,6 +435,7 @@ def _draw_long_runs(figure: Any, runs: list[LongRun], style: Style) -> None:
     draw.end_labels(axes, labels, x=longest, gap=(high - low) / 17, ink=style.theme.ink)
     draw.lap_axis(axes.yaxis)
     axes.set_xlim(0.7, longest)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap of the run")
 
 
@@ -474,4 +475,5 @@ def _draw_runs(figure: Any, data: PracticeData, style: Style) -> None:
         style,
     )
     axes.set_xlim(0.5, max(item.laps for item in data.runners) + 0.5)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap")

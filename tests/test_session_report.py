@@ -138,9 +138,33 @@ class MetricTests(unittest.TestCase):
             (item for item in dataset.laps if item.driver == "NOR"),
             key=lambda item: item.lap_time_seconds,
         )
-        trace = lap_trace(dataset, pole, synthetic.LENGTH_M)
-        self.assertAlmostEqual(trace.elapsed[0], 0.0, places=3)
-        self.assertAlmostEqual(trace.elapsed[-1], pole.lap_time_seconds, delta=0.3)
+        trace = lap_trace(dataset, pole)
+        self.assertEqual(trace.elapsed[0], 0.0)
+        self.assertAlmostEqual(trace.elapsed[-1], pole.lap_time_seconds, places=6)
+
+    def test_a_lap_whose_samples_start_late_still_lines_up(self) -> None:
+        dataset = synthetic.qualifying()
+        pole = min(
+            (item for item in dataset.laps if item.driver == "NOR"),
+            key=lambda item: item.lap_time_seconds,
+        )
+        late = pole.lap_start_time_seconds + 0.3
+        cut = dataset.model_copy(
+            update={
+                "telemetry": [
+                    sample
+                    for sample in dataset.telemetry
+                    if sample.driver != "NOR" or sample.session_time_seconds >= late
+                ]
+            }
+        )
+        self.assertLess(len(cut.telemetry), len(dataset.telemetry))
+        full = lap_trace(dataset, pole)
+        trace = lap_trace(cut, pole, full)
+        self.assertEqual(trace.distance, full.distance)
+        self.assertEqual(trace.sector_lines, full.sector_lines)
+        worst = max(abs(a - b) for a, b in zip(trace.elapsed, full.elapsed, strict=True))
+        self.assertLess(worst, 0.03)
 
 
 class RaceReportTests(unittest.TestCase):
@@ -286,6 +310,24 @@ class WrittenReportTests(unittest.TestCase):
         html = write_report(dataset, self.root).html.read_text(encoding="utf-8")
         self.assertNotIn("<script>alert(1)", html)
         self.assertNotIn("<b>Team</b>", html)
+
+    def test_a_race_without_tyre_data_leaves_the_strategy_out(self) -> None:
+        dataset = synthetic.race()
+        bare = dataset.model_copy(
+            update={
+                "laps": [
+                    lap.model_copy(update={"compound": None})
+                    for lap in dataset.laps
+                    if lap.lap_number <= 3
+                ],
+                "telemetry": [],
+            }
+        )
+        report, _ = build_report(bare)
+        self.assertFalse(any("?" in item.text for item in report.insights))
+        charts = [chart.chart_id for section in report.sections for chart in section.charts]
+        self.assertNotIn("strategy", charts)
+        self.assertIn("positions", charts)
 
     def test_unknown_driver_or_theme_is_refused(self) -> None:
         with self.assertRaisesRegex(ReportError, "Not in this session: XXX"):

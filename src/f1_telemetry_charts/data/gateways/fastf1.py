@@ -83,12 +83,37 @@ class FastF1SessionGateway:
             if self.cache_only and offline_mode is not None:
                 offline_mode(False)
 
+        if not _has_laps(session):
+            raise DataGatewayError(_no_laps_message(query, self.cache_only))
+
         return _session_to_dataset(
             session=session,
             query=query,
             cache_only=self.cache_only,
             fastf1_module=fastf1,
         )
+
+
+def _has_laps(session: Any) -> bool:
+    """FastF1 only logs a failed download, then raises on the first access."""
+
+    try:
+        return not getattr(session.laps, "empty", False)
+    except Exception as exc:
+        if type(exc).__name__ == "DataNotLoadedError":
+            return False
+        raise
+
+
+def _no_laps_message(query: SessionQuery, cache_only: bool) -> str:
+    name = f"{query.season} {query.event} {query.session}"
+    if cache_only:
+        return f"{name} is not in the FastF1 cache. Load it once with a connection."
+    return (
+        f"FastF1 got no lap data for {name}. Formula 1 now asks for an account "
+        "for most seasons: sign in once with `f1tc login`, then try again. "
+        "If you are signed in, the session has no data yet."
+    )
 
 
 def _session_to_dataset(

@@ -37,6 +37,11 @@ Race control messages are always loaded, because FastF1 needs them to flag
 deleted laps and to classify practice. Telemetry is reduced for ordinary laps and
 kept complete for the fastest lap of each driver, or of each qualifying segment.
 
+Formula 1 asks for an account to download most seasons. FastF1 signs in with
+`f1tc login`, or with the `F1_USERNAME` and `F1_PASSWORD` environment variables,
+and otherwise tries its public mirror, which held 2021 and 2022 on 2026-12-26. A
+session without lap data raises `DataGatewayError`.
+
 FastF1-backed loading is covered by mocked unit tests and can be used for live
 or cache-only smoke checks. The repository remains testable without network
 access because the default unit tests use fixtures and mocked FastF1-shaped

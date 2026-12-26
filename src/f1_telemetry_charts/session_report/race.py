@@ -223,6 +223,9 @@ class RaceData:
                     continue
                 if not 0 < ends[0] - ends[1] <= UNDERCUT_MAX_GAP:
                     continue
+                # Two stops by the same rival are one change of position.
+                if any(swap[:2] == (gain.driver, loss.driver) and abs(swap[2] - gain.lap) <= UNDERCUT_WINDOW_LAPS for swap in swaps):
+                    continue
                 if positions[0] > positions[1] and positions[2] < positions[3]:
                     swaps.append((gain.driver, loss.driver, gain.lap, loss.lap))
         return swaps
@@ -252,7 +255,7 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
             "pace",
             "Race pace",
             charts=_pace_charts(race, style, shown),
-            tables=[_pace_table(race), *_teammate_tables(race)],
+            tables=[*([_pace_table(race)] if race.pace else []), *_teammate_tables(race)],
         ),
         Section(
             "strategy",
@@ -267,7 +270,7 @@ def build(dataset: SessionDataset, style: Style, focus: list[str]) -> SessionRep
         kind="race",
         facts=facts,
         insights=_insights(race, label),
-        sections=sections,
+        sections=[section for section in sections if section.charts or section.tables],
         notes=_notes(race),
     )
 
@@ -470,9 +473,9 @@ def _strategy_insight(race: RaceData) -> list[Insight]:
         for driver in race.order
         if race.finisher(driver).finished and driver in race.laps
     }
-    if not plans:
-        return []
     winner = race.order[0]
+    if not plans or "?" in plans.get(winner, ()):
+        return []
     count = Counter(plans.values())
     common, number = count.most_common(1)[0]
     text = f"{winner} won on {'-'.join(plans.get(winner, ())) or 'an unknown strategy'}."
@@ -727,6 +730,7 @@ def _draw_positions(figure: Any, race: RaceData, style: Style) -> None:
     axes.set_ylim(field + 0.6, 0.4)
     axes.set_yticks([])
     axes.set_xlim(0, race.total_laps)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap")
 
 
@@ -768,6 +772,7 @@ def _draw_gaps(figure: Any, race: RaceData, style: Style) -> None:
     )
     axes.set_ylim(limit, -limit * 0.02)
     axes.set_xlim(1, race.total_laps)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap")
     axes.set_ylabel("Seconds behind the leader")
 
@@ -853,12 +858,13 @@ def _draw_lap_times(
         )
     draw.lap_axis(axes.yaxis)
     axes.set_xlim(1, race.total_laps)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap")
 
 
 def _strategy_charts(race: RaceData, style: Style) -> list[Chart]:
     charts: list[Chart] = []
-    if any(lap.compound for lap in race.dataset.laps):
+    if any(draw.compound_letter(lap.compound) != "?" for lap in race.dataset.laps):
         charts.append(
             Chart(
                 "strategy",
@@ -905,6 +911,7 @@ def _draw_strategy(figure: Any, race: RaceData, style: Style) -> None:
         )
     draw.stint_bars(axes, rows, style)
     axes.set_xlim(0.5, race.total_laps + 0.5)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Lap")
 
 
@@ -961,5 +968,6 @@ def _draw_wear(
             fontsize=11,
         )
     axes.margins(x=0.08)
+    axes.xaxis.get_major_locator().set_params(integer=True)
     axes.set_xlabel("Laps into the stint")
     axes.set_ylabel("Seconds lost per lap")

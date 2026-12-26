@@ -140,6 +140,12 @@ recipe_id = "lap_time_delta"
         self.assertEqual([item["status"] for item in results], ["failed", "done"])
         self.assertIn("no such session", errors.getvalue())
 
+    def test_login_hands_over_to_the_fastf1_sign_in(self) -> None:
+        with patch("f1_telemetry_charts.cli.subprocess.run") as run:
+            run.return_value.returncode = 1
+            self.assertEqual(cli.main(["login"]), 1)
+        self.assertEqual(run.call_args.args[0][1:3], ["-m", "fastf1"])
+
     def test_report_without_an_event_explains_the_usage(self) -> None:
         errors = io.StringIO()
         with redirect_stderr(errors), self.assertRaises(SystemExit) as raised:
