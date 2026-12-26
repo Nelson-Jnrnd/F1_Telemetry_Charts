@@ -9,7 +9,7 @@ set "PYTHONPATH=%CD%\src;%PYTHONPATH%"
 if not exist ".venv\Scripts\python.exe" call :create_environment
 if errorlevel 1 exit /b 1
 
-".venv\Scripts\python.exe" -c "import fastapi, fastf1, uvicorn" >nul 2>nul
+".venv\Scripts\python.exe" -c "import fastapi, fastf1, imageio_ffmpeg, uvicorn" >nul 2>nul
 if errorlevel 1 call :install_dependencies
 if errorlevel 1 exit /b 1
 
