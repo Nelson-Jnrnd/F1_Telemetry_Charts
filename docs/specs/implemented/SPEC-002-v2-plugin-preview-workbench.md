@@ -1098,6 +1098,19 @@ Implementation started on 2026-07-21. Current implementation notes:
 - **Human approval reference:** Nelson Jeanrenaud approved amending SPEC-002
   and SPEC-003 in the Codex task conversation on 2026-08-03.
 
+### AMEND-002
+
+- **Date:** 2026-12-25
+- **Reason:** SPEC-022 replaces the report workflow with one-step session reports.
+- **Changed requirements:** Every requirement about the removed parts below.
+- **Behavioral impact:** Package preview, review and draft regeneration, Run
+  History and the `preview` command are removed. Extensions keep their
+  behavior.
+- **Test impact:** Tests of the removed parts are removed. SPEC-022 lists the new
+  tests.
+- **Human approval reference:** Pending. Merging the SPEC-022 pull request
+  approves this amendment.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

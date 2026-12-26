@@ -1930,6 +1930,19 @@ test runner are stable.
 - **Human approval reference:** User requested deeper approved-spec detail in
   chat on 2026-07-09.
 
+### AMEND-002
+
+- **Date:** 2026-12-25
+- **Reason:** SPEC-022 replaces the report workflow with one-step session reports.
+- **Changed requirements:** Every requirement about the removed parts below.
+- **Behavioral impact:** Observations, review metadata and the Markdown draft
+  are no longer generated. `generate` writes charts and a manifest. Session
+  reports come from SPEC-022.
+- **Test impact:** Tests of the removed parts are removed. SPEC-022 lists the new
+  tests.
+- **Human approval reference:** Pending. Merging the SPEC-022 pull request
+  approves this amendment.
+
 ## Review checklist
 
 - [x] spec_id is unique and follows the SPEC-XXX format.

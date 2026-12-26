@@ -64,15 +64,6 @@ Write-Host "Local MVP deployment is ready."
 Write-Host "Output directory: $outputDir"
 Write-Host "Manifest: $manifestPath"
 Write-Host "Charts: $(Join-Path $outputDir 'charts')"
-if ($payload.observations_path) {
-    Write-Host "Observations: $(Resolve-Path $payload.observations_path)"
-}
-if ($payload.review_path) {
-    Write-Host "Review metadata: $(Resolve-Path $payload.review_path)"
-}
-if ($payload.markdown_path) {
-    Write-Host "Markdown draft: $(Resolve-Path $payload.markdown_path)"
-}
 
 if ($Open) {
     Start-Process explorer.exe -ArgumentList $outputDir

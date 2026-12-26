@@ -11,7 +11,7 @@ from collections import defaultdict
 from itertools import combinations
 from typing import Any
 
-from f1_telemetry_charts.analysis.findings import (
+from f1_telemetry_charts.analysis.results import (
     AnalyticalResultRecord,
     MeasurementCategory,
     canonical_fingerprint,

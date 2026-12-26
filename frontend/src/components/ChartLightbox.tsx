@@ -4,10 +4,10 @@ import { Dialog } from "./ui/Dialog";
 type ChartLightboxProps = {
   artifact: Artifact | null;
   onOpenChange: (open: boolean) => void;
-  assetBase?: string;
+  assetBase: string;
 };
 
-export function ChartLightbox({ artifact, onOpenChange, assetBase = "/api/package/assets" }: ChartLightboxProps) {
+export function ChartLightbox({ artifact, onOpenChange, assetBase }: ChartLightboxProps) {
   return (
     <Dialog
       open={artifact !== null}

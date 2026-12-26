@@ -1,8 +1,7 @@
 # Question-Led Analysis Rework Specification Index
 
-Status: Programme decomposition, product direction, and SPEC-014 through
-SPEC-021 are approved. First-slice selection and implementation planning remain
-separate approval stages.
+Status: Historical. SPEC-022 supersedes SPEC-014 through SPEC-021, and the
+question-led workflow has been removed from the application.
 
 This is derived planning documentation. It introduces no requirements and does
 not approve implementation. Requirements become authoritative only when they

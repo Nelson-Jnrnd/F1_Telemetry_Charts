@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 
 from f1_telemetry_charts.data.gateways.base import DataGatewayError
 from f1_telemetry_charts.data.models import (
@@ -19,12 +18,21 @@ class FixtureSessionGateway:
     def __init__(self, fixture_path: str | Path):
         self.fixture_path = Path(fixture_path)
 
-    def load_session(self, query: SessionQuery) -> SessionDataset:
+    def load_any(self) -> SessionDataset:
+        """Load the stored session without checking which one it is."""
+
         if not self.fixture_path.exists():
             raise DataGatewayError(f"Fixture dataset not found: {self.fixture_path}")
+        try:
+            raw = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+            return SessionDataset.model_validate(raw)
+        except ValueError as exc:
+            raise DataGatewayError(
+                f"{self.fixture_path} is not a normalized session: {exc}"
+            ) from exc
 
-        raw = json.loads(self.fixture_path.read_text(encoding="utf-8"))
-        dataset = SessionDataset.model_validate(raw)
+    def load_session(self, query: SessionQuery) -> SessionDataset:
+        dataset = self.load_any()
         _assert_query_matches_fixture(query, dataset)
         return ensure_track_geometry(dataset).filter_drivers(query.drivers)
 

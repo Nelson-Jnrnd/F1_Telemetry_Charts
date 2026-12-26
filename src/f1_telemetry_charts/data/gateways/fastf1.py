@@ -20,6 +20,7 @@ from f1_telemetry_charts.data.models import (
     PracticeClassificationEntry,
     QualifyingClassificationEntry,
     QualifyingSegmentClassification,
+    RaceControlMessage,
     SessionDataset,
     SessionMetadata,
     SessionQuery,
@@ -35,6 +36,8 @@ from f1_telemetry_charts.data.models import (
 )
 from f1_telemetry_charts.data.track_geometry import derive_canonical_track_geometry
 
+# Every lap keeps a light trace. Each driver's fastest lap keeps every sample
+# (one per qualifying segment), because those laps are compared corner by corner.
 MAX_TELEMETRY_SAMPLES_PER_LAP = 50
 
 
@@ -68,7 +71,9 @@ class FastF1SessionGateway:
                 laps=True,
                 telemetry=True,
                 weather=True,
-                messages=query.session.strip().lower() in {"qualifying", "q"},
+                # Race control messages are required for deleted laps, and FastF1
+                # cannot classify practice or sprint qualifying without them.
+                messages=True,
             )
         except Exception as exc:
             raise DataGatewayError(
@@ -78,6 +83,9 @@ class FastF1SessionGateway:
             if self.cache_only and offline_mode is not None:
                 offline_mode(False)
 
+        if not _has_laps(session):
+            raise DataGatewayError(_no_laps_message(query, self.cache_only))
+
         return _session_to_dataset(
             session=session,
             query=query,
@@ -86,9 +94,33 @@ class FastF1SessionGateway:
         )
 
 
+def _has_laps(session: Any) -> bool:
+    """FastF1 only logs a failed download, then raises on the first access."""
+
+    try:
+        return not getattr(session.laps, "empty", False)
+    except Exception as exc:
+        if type(exc).__name__ == "DataNotLoadedError":
+            return False
+        raise
+
+
+def _no_laps_message(query: SessionQuery, cache_only: bool) -> str:
+    name = f"{query.season} {query.event} {query.session}"
+    if cache_only:
+        return f"{name} is not in the FastF1 cache. Load it once with a connection."
+    return (
+        f"FastF1 got no lap data for {name}. Formula 1 now asks for an account "
+        "for most seasons: sign in once with `f1tc login`, then try again. "
+        "If you are signed in, the session has no data yet."
+    )
+
+
 def _session_to_dataset(
     *, session: Any, query: SessionQuery, cache_only: bool, fastf1_module: Any | None = None
 ) -> SessionDataset:
+    # The query can hold shorthand such as "Bahrain" and "R".
+    event = getattr(session, "event", None)
     all_laps = session.laps
     laps = all_laps
     all_driver_codes = _selected_driver_codes(
@@ -143,9 +175,9 @@ def _session_to_dataset(
     dataset = SessionDataset(
         metadata=SessionMetadata(
             season=query.season,
-            event=query.event,
-            session=query.session,
-            round_number=getattr(getattr(session, "event", None), "RoundNumber", None),
+            event=_string_or_none(getattr(event, "EventName", None)) or query.event,
+            session=_string_or_none(getattr(session, "name", None)) or query.session,
+            round_number=getattr(event, "RoundNumber", None),
             official_name=str(getattr(session, "name", query.session)),
         ),
         drivers=drivers,
@@ -155,6 +187,7 @@ def _session_to_dataset(
         timing_app=timing_app,
         weather=weather,
         session_status=_session_status_records_from_session(session),
+        race_control=_race_control_messages_from_session(session),
         qualifying_segments=_qualifying_segments_from_results(driver_rows, query.session),
         practice_classification=_practice_classification_from_results(driver_rows, query.session),
         style=style,
@@ -370,9 +403,13 @@ def _selected_driver_codes(laps: Any, query: SessionQuery) -> list[str]:
 
 def _drivers_from_results(results: Any, fallback_drivers: list[str]) -> list[DriverMetadata]:
     drivers: list[DriverMetadata] = []
+    winner_seconds: float | None = None
     if results is not None:
         for _, row in results.iterrows():
             abbreviation = _string_or_none(row.get("Abbreviation"))
+            race_seconds = _duration_seconds_or_none(row.get("Time"))
+            if _int_or_none(row.get("Position")) == 1:
+                winner_seconds = race_seconds
             if abbreviation and abbreviation in fallback_drivers:
                 drivers.append(
                     DriverMetadata(
@@ -386,11 +423,28 @@ def _drivers_from_results(results: Any, fallback_drivers: list[str]) -> list[Dri
                         classification_position=_int_or_none(row.get("Position")),
                         grid_position=_int_or_none(row.get("GridPosition")),
                         result_status=_string_or_none(row.get("Status")),
+                        classified_position=_string_or_none(
+                            row.get("ClassifiedPosition")
+                        ),
+                        points=_float_or_none(row.get("Points")),
+                        gap_to_winner_seconds=_gap_to_winner(
+                            race_seconds, winner_seconds
+                        ),
                     )
                 )
     if drivers:
         return drivers
     return [DriverMetadata(abbreviation=driver) for driver in fallback_drivers]
+
+
+def _gap_to_winner(
+    seconds: float | None, winner_seconds: float | None
+) -> float | None:
+    """Return the gap whether the source gives a gap or a total race time."""
+
+    if seconds is None or winner_seconds is None:
+        return None
+    return seconds - winner_seconds if seconds >= winner_seconds else seconds
 
 
 def _lap_records_from_laps(
@@ -420,12 +474,15 @@ def _lap_records_from_laps(
                 is_deleted=_bool_or_false(row.get("Deleted")),
                 deletion_reason=_string_or_none(row.get("DeletedReason")),
                 qualifying_segment=explicit_segment or _segment_from_split_times(lap_end_seconds, qualifying_split_times),
-                is_generated=_bool_or_false(row.get("IsGenerated")),
+                is_generated=_bool_or_false(
+                    row.get("FastF1Generated", row.get("IsGenerated"))
+                ),
                 is_accurate=_bool_or_none(row.get("IsAccurate")),
                 sector_1_time_seconds=_duration_seconds_or_none(row.get("Sector1Time")),
                 sector_2_time_seconds=_duration_seconds_or_none(row.get("Sector2Time")),
                 sector_3_time_seconds=_duration_seconds_or_none(row.get("Sector3Time")),
                 track_status=_string_or_none(row.get("TrackStatus")),
+                speed_trap_kph=_float_or_none(row.get("SpeedST")),
             )
         )
     return records
@@ -446,6 +503,29 @@ def _session_status_records_from_session(session: Any) -> list[SessionStatusReco
         if time_seconds is not None and status:
             records.append(SessionStatusRecord(time_seconds=time_seconds, status=status))
     return records
+
+
+def _race_control_messages_from_session(session: Any) -> list[RaceControlMessage]:
+    try:
+        rows = session.race_control_messages
+        iterator = rows.iterrows()
+    except Exception:
+        return []
+    messages: list[RaceControlMessage] = []
+    for _, row in iterator:
+        text = _string_or_none(row.get("Message"))
+        if text is None:
+            continue
+        messages.append(
+            RaceControlMessage(
+                message=text,
+                category=_string_or_none(row.get("Category")),
+                flag=_string_or_none(row.get("Flag")),
+                lap_number=_int_or_none(row.get("Lap")),
+                driver_number=_string_or_none(row.get("RacingNumber")),
+            )
+        )
+    return messages
 
 
 def _practice_classification_from_results(
@@ -483,12 +563,16 @@ def _practice_classification_from_results(
 def _qualifying_segments_from_results(
     results: Any, session_name: str
 ) -> list[QualifyingSegmentClassification]:
-    if session_name.strip().lower() not in {"qualifying", "q"} or results is None:
+    if not _is_qualifying(session_name) or results is None:
         return []
     raw_rows = list(results.iterrows())
     segments: list[QualifyingSegmentClassification] = []
-    advancement_cutoffs = {"Q1": 15, "Q2": 10, "Q3": None}
-    participation_cutoffs = {"Q1": len(raw_rows), "Q2": min(15, len(raw_rows)), "Q3": min(10, len(raw_rows))}
+    entrants = len(raw_rows)
+    # Q1 and Q2 each eliminate half of the cars outside the top ten, so a
+    # 20-car field sends 15 to Q2 and a 22-car field sends 16.
+    q2_size = 10 + (entrants - 10) // 2 if entrants >= 20 else min(15, entrants)
+    advancement_cutoffs = {"Q1": q2_size, "Q2": 10, "Q3": None}
+    participation_cutoffs = {"Q1": entrants, "Q2": q2_size, "Q3": min(10, entrants)}
     for segment in ("Q1", "Q2", "Q3"):
         rows: list[tuple[str, float | None, str | None, bool | None, int | None]] = []
         for _, row in raw_rows:
@@ -516,7 +600,6 @@ def _qualifying_segments_from_results(
         for _, time_seconds, _, _, _ in timed:
             if time_seconds is not None:
                 time_counts[time_seconds] = time_counts.get(time_seconds, 0) + 1
-        ties = any(count > 1 for count in time_counts.values())
         entries = [
             QualifyingClassificationEntry(
                 driver=driver,
@@ -544,6 +627,12 @@ def _qualifying_segments_from_results(
     return segments
 
 
+def _is_qualifying(session_name: str) -> bool:
+    return session_name.strip().lower() in {
+        "qualifying", "q", "sprint qualifying", "sprint shootout", "sq", "ss",
+    }
+
+
 def _qualifying_segment_or_none(value: Any) -> str | None:
     normalized = _string_or_none(value)
     if normalized is None:
@@ -553,7 +642,7 @@ def _qualifying_segment_or_none(value: Any) -> str | None:
 
 
 def _qualifying_split_times(session: Any, session_name: str) -> list[float] | None:
-    if session_name.strip().lower() not in {"qualifying", "q"}:
+    if not _is_qualifying(session_name):
         return None
     values = getattr(session, "_session_split_times", None)
     if not values:
@@ -784,6 +873,7 @@ def _telemetry_samples_from_session_car_data(
     if not required_lap_columns.issubset(set(getattr(laps, "columns", []))):
         return []
 
+    split_times = _qualifying_split_times(session, getattr(session, "name", None) or "")
     samples: list[TelemetrySample] = []
     try:
         driver_groups = laps.groupby("Driver", sort=False)
@@ -877,12 +967,17 @@ def _telemetry_samples_from_session_car_data(
         distance_step = merged["Speed"].astype(float) / 3.6 * delta_seconds
         merged["Distance"] = distance_step.groupby(merged["LapNumber"]).cumsum()
 
+        reference_laps = _reference_lap_numbers(driver_laps, split_times)
         for lap_number, lap_samples in merged.groupby("LapNumber", sort=True):
             row_count = len(lap_samples)
             if row_count == 0:
                 continue
 
-            step = max(1, row_count // MAX_TELEMETRY_SAMPLES_PER_LAP)
+            step = (
+                1
+                if int(lap_number) in reference_laps
+                else max(1, row_count // MAX_TELEMETRY_SAMPLES_PER_LAP)
+            )
             sample_indices = list(range(0, row_count, step))
             if sample_indices[-1] != row_count - 1:
                 sample_indices.append(row_count - 1)
@@ -910,6 +1005,27 @@ def _telemetry_samples_from_session_car_data(
                 )
 
     return samples
+
+
+def _reference_lap_numbers(
+    driver_laps: Any, split_times: list[float] | None
+) -> set[int]:
+    """Fastest valid lap, for each qualifying segment when there are segments."""
+
+    if "LapTime" not in getattr(driver_laps, "columns", []):
+        return set()
+    fastest: dict[str | None, tuple[float, int]] = {}
+    for _, row in driver_laps.iterrows():
+        seconds = _duration_seconds_or_none(row.get("LapTime"))
+        if seconds is None or _bool_or_false(row.get("Deleted")):
+            continue
+        segment = _segment_from_split_times(
+            _duration_seconds_or_none(row.get("Time")), split_times
+        )
+        lap = (seconds, int(row.get("LapNumber")))
+        if segment not in fastest or lap < fastest[segment]:
+            fastest[segment] = lap
+    return {number for _, number in fastest.values()}
 
 
 def _telemetry_samples_from_lap_methods(laps: Any) -> list[TelemetrySample]:

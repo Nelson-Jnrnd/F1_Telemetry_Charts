@@ -19,16 +19,14 @@ class LlmContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             payload = generate_charts(
                 {
-                    "contract_version": "1.0",
+                    "contract_version": "2.0",
                     "config": _config_payload(Path(temp_dir)),
                 }
             )
 
             self.assertEqual(payload["status"], "succeeded")
-            self.assertEqual(payload["contract_version"], "1.0")
+            self.assertEqual(payload["contract_version"], "2.0")
             self.assertEqual(payload["manifest_path"], "manifest.json")
-            self.assertEqual(payload["observations_path"], "observations.json")
-            self.assertEqual(payload["markdown_path"], "draft.md")
             self.assertGreaterEqual(len(payload["artifacts"]), 1)
             self.assertFalse(Path(payload["artifacts"][0]["image_path"]).is_absolute())
 
@@ -36,7 +34,7 @@ class LlmContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             generation = generate_charts(
                 {
-                    "contract_version": "1.0",
+                    "contract_version": "2.0",
                     "config": _config_payload(Path(temp_dir)),
                 }
             )
@@ -50,7 +48,7 @@ class LlmContractTests(unittest.TestCase):
 
             description = describe_artifact(
                 {
-                    "contract_version": "1.0",
+                    "contract_version": "2.0",
                     "manifest_path": str(manifest_path),
                     "artifact_id": artifact_id,
                 }
@@ -112,7 +110,7 @@ class LlmContractTests(unittest.TestCase):
             telemetry_chart_id = analysis.charts[1].chart_instance_id
 
             inspected = inspect_analysis(
-                {"contract_version": "1.0", "analysis_path": str(root)}
+                {"contract_version": "2.0", "analysis_path": str(root)}
             )
             self.assertEqual(inspected["status"], "succeeded")
             self.assertEqual(inspected["analysis"]["analysis_id"], analysis.analysis_id)
@@ -149,7 +147,7 @@ class LlmContractTests(unittest.TestCase):
 
             updated = update_analysis_chart_parameters(
                 {
-                    "contract_version": "1.0",
+                    "contract_version": "2.0",
                     "analysis_path": str(root / "analysis.json"),
                     "chart_instance_id": chart_id,
                     "parameters": {"title": "Updated"},
@@ -162,7 +160,7 @@ class LlmContractTests(unittest.TestCase):
 
             rejected = update_analysis_chart_parameters(
                 {
-                    "contract_version": "1.0",
+                    "contract_version": "2.0",
                     "analysis_path": str(root / "analysis.json"),
                     "chart_instance_id": chart_id,
                     "parameters": {

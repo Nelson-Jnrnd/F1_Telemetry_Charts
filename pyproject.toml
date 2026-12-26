@@ -14,7 +14,7 @@ authors = [
 ]
 dependencies = [
   "fastapi>=0.115",
-  "fastf1>=3.5",
+  "fastf1>=3.10",
   "httpx2>=0.28",
   "matplotlib>=3.8",
   "pydantic>=2.0",

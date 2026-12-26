@@ -17,6 +17,8 @@ from f1_telemetry_charts.data.gateways.fastf1 import (
     _percentage_or_none,
     _session_to_dataset,
     _practice_classification_from_results,
+    _qualifying_segments_from_results,
+    _reference_lap_numbers,
     _telemetry_samples_from_lap_methods,
     _telemetry_samples_from_laps,
     _timing_app_records_from_session,
@@ -78,6 +80,78 @@ class FastF1GatewayTests(unittest.TestCase):
         self.assertEqual([corner.label for corner in dataset.circuit_info.corners], ["1", "2A"])
         self.assertEqual(dataset.circuit_info.corners[1].distance_m, 125.0)
         self.assertEqual(dataset.missing_data[0].field, "telemetry")
+
+    def test_missing_lap_data_is_a_clear_error(self) -> None:
+        class DataNotLoadedError(Exception):
+            pass
+
+        class EmptySession:
+            def load(self, **_: object) -> None:
+                return None
+
+            @property
+            def laps(self) -> object:
+                raise DataNotLoadedError("not loaded")
+
+        fake = _fake_fastf1_module()
+        fake.get_session = lambda *_: EmptySession()
+        query = SessionQuery(season=2024, event="Bahrain", session="R", drivers=["*"])
+        with tempfile.TemporaryDirectory() as folder, patch.dict("sys.modules", {"fastf1": fake}):
+            with self.assertRaisesRegex(DataGatewayError, "no lap data for 2024 Bahrain R"):
+                FastF1SessionGateway(folder).load_session(query)
+            with self.assertRaisesRegex(DataGatewayError, "not in the FastF1 cache"):
+                FastF1SessionGateway(folder, cache_only=True).load_session(query)
+
+    def test_fastf1_gateway_always_loads_race_control_messages(self) -> None:
+        # FastF1 cannot classify practice or flag deleted laps without them.
+        fake_fastf1 = _fake_fastf1_module()
+        requested: dict[str, object] = {}
+        session = _FakeSession()
+        session.load = lambda **values: requested.update(values)
+        fake_fastf1.get_session = lambda *_: session
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.dict(sys.modules, {"fastf1": fake_fastf1}):
+                FastF1SessionGateway(temp_dir).load_session(_query())
+
+        self.assertTrue(requested["messages"])
+
+    def test_qualifying_cut_offs_follow_the_size_of_the_field(self) -> None:
+        for entrants, second_segment in ((20, 15), (22, 16)):
+            rows = _FakeRows(
+                [
+                    {
+                        "Abbreviation": f"D{position:02d}",
+                        "Position": position,
+                        "Q1": _Duration(90 + position / 10),
+                        "Q2": _Duration(89 + position / 10) if position <= second_segment else None,
+                        "Q3": _Duration(88 + position / 10) if position <= 10 else None,
+                    }
+                    for position in range(1, entrants + 1)
+                ]
+            )
+            for name in ("Qualifying", "Sprint Qualifying"):
+                segments = _qualifying_segments_from_results(rows, name)
+                self.assertEqual(
+                    [len(segment.entries) for segment in segments], [entrants, second_segment, 10]
+                )
+                self.assertEqual(
+                    sum(entry.advanced for entry in segments[0].entries), second_segment
+                )
+
+    def test_reference_laps_are_the_fastest_valid_lap_of_each_segment(self) -> None:
+        def row(number: int, end: float, seconds: float, deleted: bool = False) -> dict:
+            return {
+                "LapNumber": number,
+                "Time": _Duration(end),
+                "LapTime": _Duration(seconds),
+                "Deleted": deleted,
+            }
+
+        laps = _FakeLaps(
+            [row(2, 100, 90), row(3, 200, 89), row(5, 1100, 87, True), row(6, 1200, 88), row(8, 2100, 88.5)]
+        )
+        self.assertEqual(_reference_lap_numbers(laps, [1000, 2000]), {3, 6, 8})
+        self.assertEqual(_reference_lap_numbers(laps, None), {6})
 
     def test_fastf1_gateway_records_cache_only_provenance(self) -> None:
         fake_fastf1 = _fake_fastf1_module()

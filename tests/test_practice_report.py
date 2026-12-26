@@ -2,19 +2,10 @@ from __future__ import annotations
 
 import unittest
 
-from f1_telemetry_charts.analysis.findings import ResultSource, build_report_content
 from f1_telemetry_charts.analysis.practice import (
     is_standard_practice,
     materialize_practice_results,
 )
-from f1_telemetry_charts.analysis.publication import (
-    PRACTICE_PUBLICATION_SECTION_ORDER,
-    evaluate_readiness,
-    propose_publication_plan,
-    validate_publication_plan,
-)
-from f1_telemetry_charts.analysis.report import render_publication_markdown
-from f1_telemetry_charts.analysis.manifest import ArtifactManifest
 from f1_telemetry_charts.data import (
     DriverMetadata,
     LapRecord,
@@ -143,12 +134,11 @@ class PracticeReportTests(unittest.TestCase):
         )
 
     def test_five_to_seven_laps_are_sustained_evidence_only(self) -> None:
-        content = build_report_content("practice", [], materialize_practice_results("practice", practice_dataset(representative_count=7)))
-        pace = [item for item in content.results if item.result_type == "practice_long_run_pace"]
+        results = materialize_practice_results("practice", practice_dataset(representative_count=7))
+        pace = [item for item in results if item.result_type == "practice_long_run_pace"]
+        self.assertTrue(pace)
         self.assertTrue(all(item.payload["run_status"] == "sustained_run" for item in pace))
-        assessments = [item for item in content.assessments if item.result_type == "practice_long_run_pace"]
-        self.assertTrue(all(item.report_disposition == "context_only" for item in assessments))
-        self.assertFalse(any(item.result_type == "practice_long_run_comparison" for item in content.results))
+        self.assertFalse(any(item.result_type == "practice_long_run_comparison" for item in results))
 
     def test_comparison_requires_paired_reliable_tyre_ages(self) -> None:
         comparable = [item for item in materialize_practice_results("practice", practice_dataset()) if item.result_type == "practice_long_run_comparison"]
@@ -170,48 +160,6 @@ class PracticeReportTests(unittest.TestCase):
         self.assertEqual(dry["practice_conditions"].result_fingerprint, stopped["practice_conditions"].result_fingerprint)
         self.assertEqual(dry["practice_traffic_context"].result_fingerprint, stopped["practice_traffic_context"].result_fingerprint)
 
-    def test_existing_authority_uses_deterministic_practice_policy(self) -> None:
-        content = build_report_content("practice", [], materialize_practice_results("practice", practice_dataset(interrupted=True)))
-        plan = propose_publication_plan(content)
-        self.assertEqual(plan.policy_id, "practice-publication-selection")
-        self.assertEqual(plan.section_order, PRACTICE_PUBLICATION_SECTION_ORDER)
-        validate_publication_plan(content, plan)
-        claims = {item.finding_id: item for item in content.findings}
-        lead = next(item for item in plan.claims if item.summary_reference)
-        self.assertEqual(claims[lead.finding_id].finding_type, "practice_interruptions")
-        self.assertTrue(any(claims[item.finding_id].finding_type == "practice_classification" for item in plan.claims))
-        self.assertLessEqual(len([item for item in plan.charts if item.selection_mode == "automatic"]), 3)
-
-    def test_practice_reader_structure_does_not_insert_race_or_qualifying_sections(self) -> None:
-        content = build_report_content("practice", [], materialize_practice_results("practice", practice_dataset()))
-        plan = propose_publication_plan(content)
-        editorial = content.publication_editorial.model_copy(deep=True)
-        editorial.headline.value = "Observed Practice report"
-        content = content.model_copy(update={"publication_plan": plan, "publication_editorial": editorial}, deep=True)
-        reviews = [
-            {"item_id": claim.finding_id, "reviewed_evidence_fingerprint": claim.evidence_fingerprint, "review_status": "accepted"}
-            for claim in content.findings
-            if claim.finding_id in {item.finding_id for item in plan.claims}
-        ]
-        from f1_telemetry_charts.analysis.findings import ReportReviewEntry
-        markdown = render_publication_markdown(ArtifactManifest(run_id="practice", status="succeeded", framework_version="test", configuration_hash="fixture", session={"season": 2026, "event": "Fixture", "session": "FP2"}, requested_recipes=[], recipes=[], artifacts=[]), content, [ReportReviewEntry.model_validate(item) for item in reviews])
-        self.assertNotIn("## At a Glance", markdown)
-        self.assertNotIn("How the Race Developed", markdown)
-        self.assertNotIn("How Qualifying Unfolded", markdown)
-
-    def test_readiness_rejects_predictive_or_causal_editorial_language(self) -> None:
-        content = build_report_content("practice", [], materialize_practice_results("practice", practice_dataset()))
-        plan = propose_publication_plan(content)
-        editorial = content.publication_editorial.model_copy(deep=True)
-        editorial.headline.value = "Practice evidence says AAA will win"
-        editorial.standfirst.value = "This sufficiently long standfirst describes the observed session timing while preserving the source limitations for readers."
-        editorial.conclusion.value = "The observed samples remain bounded and programme variables remain unknown."
-        for section in {item.section for item in plan.claims}:
-            editorial.section_ledes[section] = editorial.headline.model_copy(update={"value": "This section reports recorded evidence with explicit limits and no inferred cause."})
-        content = content.model_copy(update={"publication_plan": plan, "publication_editorial": editorial}, deep=True)
-        readiness = evaluate_readiness(content, [], evidence_current=True, review_current=True, publication_current=True, export_current=False, package_integrity=True)
-        self.assertFalse(readiness.checks["supported_language"])
-
     def test_three_practice_chart_families_use_typed_results(self) -> None:
         dataset = practice_dataset()
         specs = [
@@ -225,56 +173,6 @@ class PracticeReportTests(unittest.TestCase):
         self.assertTrue(specs[1].horizontal_bars)
         self.assertTrue(specs[1].y_axis_inverted)
         self.assertNotIn("residual", specs[2].subtitle.lower())
-
-    def test_chart_scope_keeps_only_selected_practice_analysis_and_context(self) -> None:
-        source = ResultSource(
-            target_session_id="practice",
-            chart_instance_id="long-run-chart",
-            metadata={
-                "result_kind": "practice_long_run_pace",
-                "result_reference_only": True,
-            },
-        )
-        content = build_report_content(
-            "practice",
-            [source],
-            materialize_practice_results("practice", practice_dataset()),
-            foundational_result_types={
-                "practice_classification",
-                "practice_conditions",
-                "practice_interruptions",
-            },
-        )
-
-        result_types = {result.result_type for result in content.results}
-        self.assertEqual(
-            result_types,
-            {
-                "practice_classification",
-                "practice_conditions",
-                "practice_interruptions",
-                "practice_long_run_pace",
-            },
-        )
-        self.assertNotIn("practice_run_chronology", result_types)
-        narrative = {
-            link.result_type
-            for link in content.evidence_scope.result_links
-            if link.role == "narrative"
-        }
-        self.assertEqual(narrative, {"practice_long_run_pace"})
-        self.assertTrue(
-            all(
-                finding.result_ids[0]
-                in {
-                    link.result_id
-                    for link in content.evidence_scope.result_links
-                    if link.role == "narrative"
-                }
-                for finding in content.findings
-            )
-        )
-
 
 if __name__ == "__main__":
     unittest.main()

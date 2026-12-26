@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 from datetime import datetime, timezone
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
@@ -16,69 +15,15 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from f1_telemetry_charts.analysis.investigations import (
-    AuthorityResolver,
-    InvestigationService,
-)
-from f1_telemetry_charts.analysis.findings import (
-    FreshnessLayer,
-    PublicationEditorial,
-    PublicationPlan,
-    ReportContent,
-    ReportFreshness,
-    ReportPlan,
-    ReportReviewEntry,
-    ResultSource,
-    build_report_content,
-    reviews_are_current,
-)
-from f1_telemetry_charts.analysis.manifest import (
-    ArtifactManifest,
-    ChartArtifactEntry,
-    RecipeRunEntry,
-)
 from f1_telemetry_charts.analysis.playback import (
     PlaybackPayload,
     build_playback_payload,
     playback_summary,
 )
-from f1_telemetry_charts.analysis.publication import (
-    RACE_FOUNDATIONAL_RESULT_TYPES,
-    editorial_fingerprint,
-    evaluate_readiness,
-    materialize_session_spine,
-    preserve_editorial_on_refresh,
-    propose_publication_plan,
-    validate_publication_plan,
-)
-from f1_telemetry_charts.analysis.qualifying import (
-    is_standard_qualifying,
-    materialize_qualifying_results,
-)
-from f1_telemetry_charts.analysis.practice import (
-    is_standard_practice,
-    materialize_practice_results,
-)
-from f1_telemetry_charts.analysis.report import (
-    PUBLICATION_EXPORT_CONTRACT_VERSION,
-    write_publication_export_package,
-    write_structured_report_package,
-)
 from f1_telemetry_charts.analysis.track_map import (
     DEFAULT_TRACK_MAP_POINT_LIMIT,
     TrackMapPayload,
     build_track_map_payload,
-)
-from f1_telemetry_charts.analysis.weekend import (
-    WEEKEND_SYNTHESIS_SCHEMA_VERSION,
-    WeekendClaimCandidate,
-    WeekendEditorial,
-    WeekendExpectation,
-    WeekendSourceSession,
-    WeekendSynthesis,
-    bounded_weekend_payload,
-    compose_standard_weekend,
-    write_weekend_package,
 )
 from f1_telemetry_charts.charts.renderers import MatplotlibRenderer
 from f1_telemetry_charts.config.models import (
@@ -212,7 +157,6 @@ class ChartInstance(BaseModel):
     image_path: str | None = None
     metadata_path: str | None = None
     stale: bool = False
-    observations_stale: bool = False
     errors: list[str] = Field(default_factory=list)
 
 
@@ -244,16 +188,6 @@ class AnalysisWorkspace(BaseModel):
     sessions: list[AnalysisSession] = Field(default_factory=list)
     charts: list[ChartInstance] = Field(default_factory=list)
     presets: list[ParameterPreset] = Field(default_factory=list)
-    review_stale: bool = False
-    report_target_session_id: str | None = None
-    report_content: ReportContent | None = None
-    report_reviews: list[ReportReviewEntry] = Field(default_factory=list)
-    report_freshness: ReportFreshness = Field(default_factory=ReportFreshness)
-    report_package_path: str | None = None
-    exported_package_path: str | None = None
-    weekend_sources: list[WeekendSourceSession] = Field(default_factory=list)
-    weekend_synthesis: WeekendSynthesis | None = None
-    weekend_package_path: str | None = None
     errors: list[str] = Field(default_factory=list)
 
 
@@ -288,66 +222,8 @@ class AnalysisService:
     def __init__(
         self,
         root: Path | str,
-        *,
-        investigation_authority_resolver: AuthorityResolver | None = None,
     ):
         self.root = _resolve_analysis_root(root)
-        self._investigation_authority_resolver = investigation_authority_resolver
-
-    def investigations(self) -> InvestigationService:
-        resolver = self._investigation_authority_resolver
-        if resolver is None:
-            from f1_telemetry_charts.analysis.investigations.execution import (
-                CompositeAuthorityResolver,
-                RunAuthorityResolver,
-            )
-            from f1_telemetry_charts.analysis.investigations.execution_persistence import (
-                ExecutionStore,
-            )
-            from f1_telemetry_charts.analysis.investigations.plan_persistence import (
-                PlanAuthorityResolver,
-                PlanStore,
-            )
-
-            resolver = CompositeAuthorityResolver(
-                (
-                    PlanAuthorityResolver(PlanStore(self.root)),
-                    RunAuthorityResolver(ExecutionStore(self.root)),
-                )
-            )
-        return InvestigationService(
-            self.root,
-            authority_resolver=resolver,
-        )
-
-    def planning(self):
-        """Return the local metadata-only Investigation planning service."""
-        from f1_telemetry_charts.analysis.investigations import PlanningService
-
-        return PlanningService(self.root)
-
-    def execution(self):
-        """Return the local deterministic Investigation execution service."""
-        from f1_telemetry_charts.analysis.investigations import ExecutionService
-
-        return ExecutionService(self.root)
-
-    def evidence(self):
-        """Return the local deterministic Investigation evidence-review service."""
-        from f1_telemetry_charts.analysis.investigations import EvidenceService
-
-        return EvidenceService(self.root)
-
-    def workbench(self):
-        """Return bounded presentation-only Investigation Workbench views."""
-        from f1_telemetry_charts.analysis.investigations import (
-            InvestigationWorkbenchService,
-        )
-
-        return InvestigationWorkbenchService(
-            self.investigations(),
-            dataset_fields=tuple(SessionDataset.model_fields),
-        )
 
     def create(self, name: str = "Untitled Analysis") -> AnalysisWorkspace:
         now = _now()
@@ -364,7 +240,7 @@ class AnalysisService:
     def open(self) -> AnalysisWorkspace:
         path = _analysis_file(self.root)
         raw = json.loads(path.read_text(encoding="utf-8"))
-        analysis = AnalysisWorkspace.model_validate(raw)
+        analysis = AnalysisWorkspace.model_validate(_drop_retired_fields(raw))
         analysis = _migrate_loaded_strategy_contracts(analysis)
         analysis = _hydrate_snapshot_summaries(self.root, analysis)
         return analysis.model_copy(update={"root_path": self.root}, deep=True)
@@ -386,79 +262,6 @@ class AnalysisService:
             recipe_schemas=list_recipe_parameter_schemas(registry),
             recipes=[_metadata_payload(item) for item in registry.list_metadata()],
             global_presets=list_global_presets(),
-        )
-
-    def compose_weekend(
-        self,
-        analysis: AnalysisWorkspace,
-        *,
-        sources: list[WeekendSourceSession],
-        candidates: list[WeekendClaimCandidate],
-        expectations: list[WeekendExpectation] | None = None,
-        editorial: WeekendEditorial | None = None,
-        expected_evidence_fingerprint: str | None = None,
-    ) -> AnalysisWorkspace:
-        """Persist one atomic synthesis over immutable session-report records."""
-
-        if (
-            expected_evidence_fingerprint is not None
-            and analysis.weekend_synthesis is not None
-            and analysis.weekend_synthesis.evidence_fingerprint
-            != expected_evidence_fingerprint
-        ):
-            raise ValueError("Weekend evidence changed; refresh before saving edits.")
-        synthesis = compose_standard_weekend(
-            sources,
-            candidates,
-            expectations=expectations,
-            editorial=editorial,
-        )
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "weekend_sources": [item.model_copy(deep=True) for item in sources],
-                    "weekend_synthesis": synthesis,
-                    "weekend_package_path": None,
-                },
-                deep=True,
-            )
-        )
-
-    def inspect_weekend(
-        self, analysis: AnalysisWorkspace, *, claim_limit: int = 20
-    ) -> dict[str, Any]:
-        if analysis.weekend_synthesis is None:
-            raise ValueError("Compose weekend evidence before inspection.")
-        return bounded_weekend_payload(
-            analysis.weekend_synthesis, claim_limit=claim_limit
-        )
-
-    def export_weekend(self, analysis: AnalysisWorkspace) -> AnalysisWorkspace:
-        if analysis.weekend_synthesis is None:
-            raise ValueError("Compose weekend evidence before exporting.")
-        if not analysis.weekend_synthesis.readiness.ready:
-            raise ValueError(
-                "Weekend synthesis is not ready: "
-                + ", ".join(analysis.weekend_synthesis.readiness.blockers)
-            )
-        export_dir = (
-            self.root
-            / "weekend-exports"
-            / f"{analysis.weekend_synthesis.package_hash[:16]}-v{WEEKEND_SYNTHESIS_SCHEMA_VERSION}"
-        )
-        if export_dir.exists():
-            if not (export_dir / "manifest.json").is_file():
-                raise ValueError(f"Existing weekend export is incomplete: {export_dir}")
-        else:
-            write_weekend_package(
-                export_dir,
-                analysis.weekend_synthesis,
-                analysis.weekend_sources,
-            )
-        return self.save(
-            analysis.model_copy(
-                update={"weekend_package_path": str(export_dir)}, deep=True
-            )
         )
 
     def coverage_bounds(self, analysis: AnalysisWorkspace | None = None) -> dict[str, Any]:
@@ -546,7 +349,7 @@ class AnalysisService:
         """Open workspace metadata without loading session snapshot summaries."""
         path = _analysis_file(self.root)
         raw = json.loads(path.read_text(encoding="utf-8"))
-        analysis = AnalysisWorkspace.model_validate(raw)
+        analysis = AnalysisWorkspace.model_validate(_drop_retired_fields(raw))
         analysis = _migrate_loaded_strategy_contracts(analysis)
         return analysis.model_copy(update={"root_path": self.root}, deep=True)
 
@@ -691,7 +494,6 @@ class AnalysisService:
         session_id: str,
         *,
         confirm_delete_dependents: bool = False,
-        confirm_break_investigation_references: bool = False,
     ) -> AnalysisWorkspace:
         dependent_charts = [
             chart
@@ -701,14 +503,6 @@ class AnalysisService:
         if dependent_charts and not confirm_delete_dependents:
             names = ", ".join(chart.name for chart in dependent_charts)
             raise ValueError(f"Session has dependent charts: {names}")
-        dependent_investigations = self.investigations().dependent_investigations(
-            "session", session_id
-        )
-        if dependent_investigations and not confirm_break_investigation_references:
-            raise ValueError(
-                "Session is referenced by Investigations: "
-                + ", ".join(dependent_investigations)
-            )
         updated = analysis.model_copy(
             update={
                 "sessions": [
@@ -719,12 +513,6 @@ class AnalysisService:
                     for chart in analysis.charts
                     if session_id not in chart.target_session_ids
                 ],
-                "review_stale": bool(dependent_charts) or analysis.review_stale,
-                "report_freshness": (
-                    _stale_report_freshness(analysis.report_freshness)
-                    if dependent_charts
-                    else analysis.report_freshness
-                ),
             },
             deep=True,
         )
@@ -829,7 +617,6 @@ class AnalysisService:
                         "preset_id": next_preset_id,
                         "generation_state": "stale",
                         "stale": True,
-                        "observations_stale": True,
                     },
                     deep=True,
                 )
@@ -840,10 +627,6 @@ class AnalysisService:
             analysis.model_copy(
                 update={
                     "charts": charts,
-                    "review_stale": True,
-                    "report_freshness": _stale_report_freshness(
-                        analysis.report_freshness
-                    ),
                 },
                 deep=True,
             )
@@ -853,26 +636,12 @@ class AnalysisService:
         self,
         analysis: AnalysisWorkspace,
         chart_id: str,
-        *,
-        confirm_break_investigation_references: bool = False,
     ) -> AnalysisWorkspace:
-        dependent_investigations = self.investigations().dependent_investigations(
-            "chart", chart_id
-        )
-        if dependent_investigations and not confirm_break_investigation_references:
-            raise ValueError(
-                "Chart is referenced by Investigations: "
-                + ", ".join(dependent_investigations)
-            )
         updated = analysis.model_copy(
             update={
                 "charts": [
                     chart for chart in analysis.charts if chart.chart_instance_id != chart_id
                 ],
-                "review_stale": True,
-                "report_freshness": _stale_report_freshness(
-                    analysis.report_freshness
-                ),
             },
             deep=True,
         )
@@ -1031,8 +800,7 @@ class AnalysisService:
                             "image_path": _relative_path(artifact.image_path, self.root),
                             "metadata_path": _relative_path(artifact.metadata_path, self.root),
                             "stale": False,
-                            "observations_stale": True,
-                            "errors": [],
+                                "errors": [],
                         },
                         deep=True,
                     )
@@ -1051,552 +819,6 @@ class AnalysisService:
             analysis.model_copy(
                 update={
                     "charts": updated_charts,
-                    "review_stale": True,
-                    "report_freshness": analysis.report_freshness.model_copy(
-                        update={
-                            "evidence": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.evidence.input_fingerprint,
-                            ),
-                            "review": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.review.input_fingerprint,
-                            ),
-                            "selection": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.selection.input_fingerprint,
-                            ),
-                            "editorial": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.editorial.input_fingerprint,
-                            ),
-                            "publication": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.publication.input_fingerprint,
-                            ),
-                            "draft": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.draft.input_fingerprint,
-                            ),
-                            "export": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                            ),
-                        },
-                        deep=True,
-                    ),
-                },
-                deep=True,
-            )
-        )
-
-    def refresh_observations(self, analysis: AnalysisWorkspace) -> AnalysisWorkspace:
-        package_dir = self.root / "package"
-        package_dir.mkdir(parents=True, exist_ok=True)
-        manifest = _analysis_manifest(self.root, analysis, status="succeeded")
-        _materialize_package_artifacts(self.root, package_dir, manifest)
-        target_session = _report_target_session(analysis)
-        if target_session.snapshot is None:
-            raise ValueError("A loaded Race, standard Qualifying, or standard Practice session is required to build the publication report.")
-        dataset = _read_snapshot_dataset(self.root, target_session.snapshot)
-        session_results = (
-            materialize_qualifying_results(target_session.session_id, dataset)
-            if is_standard_qualifying(dataset.metadata.session)
-            else materialize_practice_results(target_session.session_id, dataset)
-            if is_standard_practice(dataset.metadata.session)
-            else materialize_session_spine(target_session.session_id, dataset)
-        )
-        content = build_report_content(
-            target_session.session_id,
-            _report_result_sources(self.root, analysis, target_session.session_id),
-            session_results,
-            foundational_result_types=_foundational_report_result_types(
-                dataset.metadata.session
-            ),
-        )
-        current_fingerprints = {item.result_fingerprint for item in content.results}
-        prior_editorial = (
-            analysis.report_content.publication_editorial
-            if analysis.report_content is not None
-            else content.publication_editorial
-        )
-        editorial = preserve_editorial_on_refresh(prior_editorial, current_fingerprints)
-        content = content.model_copy(update={"publication_editorial": editorial}, deep=True)
-        proposal = propose_publication_plan(content)
-        if analysis.report_content and analysis.report_content.publication_plan:
-            prior_charts = {
-                item.chart_instance_id: item
-                for item in analysis.report_content.publication_plan.charts
-            }
-            proposal = proposal.model_copy(
-                update={
-                    "charts": [
-                        item.model_copy(
-                            update={
-                                "caption": prior_charts[item.chart_instance_id].caption,
-                                "alt_text": prior_charts[item.chart_instance_id].alt_text,
-                            },
-                            deep=True,
-                        )
-                        if item.chart_instance_id in prior_charts
-                        else item
-                        for item in proposal.charts
-                    ]
-                },
-                deep=True,
-            )
-        content = content.model_copy(update={"publication_plan": proposal}, deep=True)
-        claims = {item.finding_id: item for item in [*content.findings, *content.conclusions]}
-        prior_reviews = {item.item_id: item for item in analysis.report_reviews}
-        reviews = [
-            prior_reviews[item_id]
-            for item_id, claim in claims.items()
-            if item_id in prior_reviews
-            and prior_reviews[item_id].reviewed_evidence_fingerprint
-            == claim.evidence_fingerprint
-        ]
-        structured_paths = write_structured_report_package(
-            package_dir, manifest, content, reviews
-        )
-        review_current = reviews_are_current(content, reviews)
-        readiness = evaluate_readiness(
-            content,
-            reviews,
-            evidence_current=True,
-            review_current=review_current,
-            publication_current=review_current,
-            export_current=False,
-            package_integrity=True,
-        )
-        content = content.model_copy(update={"publication_readiness": readiness}, deep=True)
-        manifest = manifest.model_copy(
-            update={
-                "markdown_path": _relative_path(structured_paths.markdown_path, package_dir),
-                "results_path": _relative_path(structured_paths.results_path, package_dir),
-                "assessments_path": _relative_path(structured_paths.assessments_path, package_dir),
-                "findings_path": _relative_path(structured_paths.findings_path, package_dir),
-                "report_path": _relative_path(structured_paths.report_path, package_dir),
-                "report_review_path": _relative_path(structured_paths.review_path, package_dir),
-                "publication_plan_path": (
-                    _relative_path(structured_paths.publication_plan_path, package_dir)
-                    if structured_paths.publication_plan_path else None
-                ),
-                "analyst_markdown_path": _relative_path(structured_paths.analyst_markdown_path, package_dir),
-                "evidence_sidecar_path": (
-                    _relative_path(structured_paths.evidence_sidecar_path, package_dir)
-                    if structured_paths.evidence_sidecar_path else None
-                ),
-                "publication_readiness": readiness.model_dump(mode="json"),
-                "report_schema_version": content.schema_version,
-                "report_evidence_fingerprint": content.evidence_fingerprint,
-                "report_draft_fingerprint": structured_paths.draft_fingerprint,
-            },
-            deep=True,
-        )
-        manifest.write(package_dir / "manifest.json")
-        charts = [
-            chart.model_copy(update={"observations_stale": False}, deep=True)
-            for chart in analysis.charts
-        ]
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "charts": charts,
-                    "review_stale": not review_current,
-                    "report_target_session_id": target_session.session_id,
-                    "report_content": content,
-                    "report_reviews": reviews,
-                    "report_package_path": str(package_dir),
-                    "report_freshness": ReportFreshness(
-                        evidence=FreshnessLayer(
-                            status="current",
-                            input_fingerprint=content.evidence_fingerprint,
-                        ),
-                        review=FreshnessLayer(
-                            status="current" if review_current else "stale",
-                            input_fingerprint=content.evidence_fingerprint,
-                        ),
-                        selection=FreshnessLayer(
-                            status="current",
-                            input_fingerprint=content.evidence_fingerprint,
-                        ),
-                        editorial=FreshnessLayer(
-                            status="stale" if any(
-                                field.review_required
-                                for field in [
-                                    editorial.headline,
-                                    editorial.standfirst,
-                                    editorial.conclusion,
-                                    *editorial.section_ledes.values(),
-                                ]
-                            ) else "current",
-                            input_fingerprint=editorial_fingerprint(editorial, proposal),
-                        ),
-                        publication=FreshnessLayer(
-                            status="current" if review_current else "stale",
-                            input_fingerprint=structured_paths.draft_fingerprint,
-                        ),
-                        draft=FreshnessLayer(
-                            status="current" if review_current else "stale",
-                            input_fingerprint=structured_paths.draft_fingerprint,
-                        ),
-                        export=FreshnessLayer(
-                            status="stale",
-                            input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                        ),
-                    ),
-                },
-                deep=True,
-            )
-        )
-
-    def export_package(self, analysis: AnalysisWorkspace) -> AnalysisWorkspace:
-        current = analysis
-        if (
-            current.report_content is None
-            or current.report_freshness.evidence.status != "current"
-        ):
-            current = self.refresh_observations(current)
-        if current.report_freshness.review.status != "current":
-            raise ValueError("Review included report claims before exporting.")
-        if current.report_freshness.draft.status != "current":
-            raise ValueError("Regenerate the current report draft before exporting.")
-        if not current.report_content.publication_readiness.ready:
-            raise ValueError(
-                "Publication draft is not ready: "
-                + ", ".join(current.report_content.publication_readiness.blockers)
-            )
-        if not current.report_package_path:
-            raise ValueError("The current report package is unavailable.")
-        source = Path(current.report_package_path).resolve()
-        draft_fingerprint = current.report_freshness.draft.input_fingerprint
-        if not draft_fingerprint:
-            raise ValueError("The current report draft has no fingerprint.")
-        export_dir = (
-            self.root
-            / "exports"
-            / f"{draft_fingerprint[:16]}-v{PUBLICATION_EXPORT_CONTRACT_VERSION}"
-        )
-        readiness = evaluate_readiness(
-            current.report_content,
-            current.report_reviews,
-            evidence_current=True,
-            review_current=True,
-            publication_current=True,
-            export_current=True,
-            package_integrity=True,
-        )
-        if export_dir.exists():
-            if not export_dir.is_dir():
-                raise ValueError(f"Export path is not a directory: {export_dir}")
-            manifest_path = export_dir / "manifest.json"
-            if not manifest_path.is_file():
-                raise ValueError(f"Existing export is incomplete: {export_dir}")
-        else:
-            export_dir.parent.mkdir(parents=True, exist_ok=True)
-            staging_dir = export_dir.parent / f".{export_dir.name}-{uuid4().hex}.tmp"
-            try:
-                source_manifest = ArtifactManifest.model_validate_json(
-                    (source / "manifest.json").read_text(encoding="utf-8")
-                )
-                write_publication_export_package(
-                    staging_dir,
-                    source,
-                    source_manifest,
-                    current.report_content,
-                    current.report_reviews,
-                    readiness,
-                )
-                os.replace(staging_dir, export_dir)
-            except Exception:
-                if staging_dir.exists():
-                    shutil.rmtree(staging_dir)
-                raise
-        return self.save(
-            current.model_copy(
-                update={
-                    "exported_package_path": str(export_dir),
-                    "report_content": current.report_content.model_copy(
-                        update={"publication_readiness": readiness}, deep=True
-                    ),
-                    "report_freshness": current.report_freshness.model_copy(
-                        update={
-                            "export": FreshnessLayer(
-                                status="current", input_fingerprint=draft_fingerprint
-                            )
-                        },
-                        deep=True,
-                    ),
-                },
-                deep=True,
-            )
-        )
-
-    def review_report_item(
-        self,
-        analysis: AnalysisWorkspace,
-        *,
-        item_id: str,
-        review_status: Literal["pending", "accepted", "edited", "rejected"],
-        evidence_fingerprint: str,
-        edited_text: str | None = None,
-    ) -> AnalysisWorkspace:
-        if analysis.report_content is None:
-            raise ValueError("Refresh report evidence before reviewing claims.")
-        claims = {
-            item.finding_id: item
-            for item in [
-                *analysis.report_content.findings,
-                *analysis.report_content.conclusions,
-            ]
-        }
-        claim = claims.get(item_id)
-        if claim is None:
-            raise ValueError(f"Unknown report item ID: {item_id}")
-        if claim.evidence_fingerprint != evidence_fingerprint:
-            raise ValueError("The report item evidence changed; refresh before reviewing.")
-        entry = ReportReviewEntry(
-            item_id=item_id,
-            reviewed_evidence_fingerprint=evidence_fingerprint,
-            review_status=review_status,
-            edited_text=edited_text,
-        )
-        reviews = [item for item in analysis.report_reviews if item.item_id != item_id]
-        reviews.append(entry)
-        reviews.sort(key=lambda item: item.item_id)
-        review_current = reviews_are_current(analysis.report_content, reviews)
-        readiness = evaluate_readiness(
-            analysis.report_content,
-            reviews,
-            evidence_current=True,
-            review_current=review_current,
-            publication_current=False,
-            export_current=False,
-            package_integrity=True,
-        )
-        content = analysis.report_content.model_copy(
-            update={"publication_readiness": readiness}, deep=True
-        )
-        if analysis.report_package_path:
-            _write_json(
-                Path(analysis.report_package_path) / "report-review.json",
-                [item.model_dump(mode="json") for item in reviews],
-            )
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "report_reviews": reviews,
-                    "report_content": content,
-                    "review_stale": not review_current,
-                    "report_freshness": analysis.report_freshness.model_copy(
-                        update={
-                            "review": FreshnessLayer(
-                                status="current" if review_current else "stale",
-                                input_fingerprint=analysis.report_content.evidence_fingerprint,
-                            ),
-                            "draft": FreshnessLayer(status="stale"),
-                            "publication": FreshnessLayer(status="stale"),
-                            "export": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                            ),
-                        },
-                        deep=True,
-                    ),
-                },
-                deep=True,
-            )
-        )
-
-    def regenerate_report_draft(self, analysis: AnalysisWorkspace) -> AnalysisWorkspace:
-        if analysis.report_content is None or not analysis.report_package_path:
-            raise ValueError("Refresh report evidence before regenerating the draft.")
-        if analysis.report_freshness.review.status != "current":
-            raise ValueError("Review included report claims before regenerating the draft.")
-        package_dir = Path(analysis.report_package_path)
-        manifest = ArtifactManifest.model_validate_json(
-            (package_dir / "manifest.json").read_text(encoding="utf-8")
-        )
-        paths = write_structured_report_package(
-            package_dir,
-            manifest,
-            analysis.report_content,
-            analysis.report_reviews,
-        )
-        readiness = evaluate_readiness(
-            analysis.report_content,
-            analysis.report_reviews,
-            evidence_current=True,
-            review_current=True,
-            publication_current=True,
-            export_current=False,
-            package_integrity=True,
-        )
-        content = analysis.report_content.model_copy(
-            update={"publication_readiness": readiness}, deep=True
-        )
-        manifest = manifest.model_copy(
-            update={
-                "report_draft_fingerprint": paths.draft_fingerprint,
-                "publication_readiness": readiness.model_dump(mode="json"),
-            }, deep=True
-        )
-        manifest.write(package_dir / "manifest.json")
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "report_content": content,
-                    "report_freshness": analysis.report_freshness.model_copy(
-                        update={
-                            "publication": FreshnessLayer(
-                                status="current", input_fingerprint=paths.draft_fingerprint
-                            ),
-                            "draft": FreshnessLayer(
-                                status="current", input_fingerprint=paths.draft_fingerprint
-                            ),
-                            "export": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                            ),
-                        },
-                        deep=True,
-                    )
-                },
-                deep=True,
-            )
-        )
-
-    def update_publication(
-        self,
-        analysis: AnalysisWorkspace,
-        *,
-        plan: PublicationPlan,
-        editorial: PublicationEditorial,
-        evidence_fingerprint: str,
-    ) -> AnalysisWorkspace:
-        if analysis.report_content is None:
-            raise ValueError("Refresh report evidence before editing publication fields.")
-        if analysis.report_content.evidence_fingerprint != evidence_fingerprint:
-            raise ValueError("The report evidence changed; refresh before editing publication fields.")
-        if analysis.report_freshness.evidence.status != "current":
-            raise ValueError("Publication fields cannot be changed against stale evidence.")
-        validate_publication_plan(analysis.report_content, plan)
-        content = analysis.report_content.model_copy(
-            update={"publication_plan": plan, "publication_editorial": editorial},
-            deep=True,
-        )
-        review_current = reviews_are_current(content, analysis.report_reviews)
-        readiness = evaluate_readiness(
-            content,
-            analysis.report_reviews,
-            evidence_current=True,
-            review_current=review_current,
-            publication_current=False,
-            export_current=False,
-            package_integrity=True,
-        )
-        content = content.model_copy(update={"publication_readiness": readiness}, deep=True)
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "report_content": content,
-                    "review_stale": not review_current,
-                    "report_freshness": analysis.report_freshness.model_copy(
-                        update={
-                            "review": FreshnessLayer(
-                                status="current" if review_current else "stale",
-                                input_fingerprint=content.evidence_fingerprint,
-                            ),
-                            "selection": FreshnessLayer(
-                                status="current", input_fingerprint=content.evidence_fingerprint
-                            ),
-                            "editorial": FreshnessLayer(
-                                status="current",
-                                input_fingerprint=editorial_fingerprint(editorial, plan),
-                            ),
-                            "publication": FreshnessLayer(status="stale"),
-                            "draft": FreshnessLayer(status="stale"),
-                            "export": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                            ),
-                        },
-                        deep=True,
-                    ),
-                },
-                deep=True,
-            )
-        )
-
-    def update_report_plan(
-        self,
-        analysis: AnalysisWorkspace,
-        *,
-        plan: ReportPlan,
-        evidence_fingerprint: str,
-    ) -> AnalysisWorkspace:
-        if analysis.report_content is None:
-            raise ValueError("Refresh report evidence before editing the report plan.")
-        if analysis.report_content.evidence_fingerprint != evidence_fingerprint:
-            raise ValueError("The report evidence changed; refresh before editing the plan.")
-        if plan.target_session_id != analysis.report_content.target_session_id:
-            raise ValueError("The report plan target session cannot be changed implicitly.")
-        claim_ids = {
-            item.finding_id
-            for item in [
-                *analysis.report_content.findings,
-                *analysis.report_content.conclusions,
-            ]
-        }
-        chart_ids = {
-            evidence.chart_instance_id
-            for result in analysis.report_content.results
-            for evidence in result.chart_evidence
-        }
-        for section in plan.sections:
-            referenced: set[tuple[str, str]] = set()
-            for item in section.items:
-                if item.item_type == "claim":
-                    if item.reference_id not in claim_ids:
-                        raise ValueError(
-                            f"Report plan references an unknown claim: {item.reference_id}"
-                        )
-                elif item.item_type == "chart" and item.reference_id not in chart_ids:
-                    raise ValueError(
-                        f"Report plan references an unknown chart: {item.reference_id}"
-                    )
-                reference = (item.item_type, item.reference_id)
-                if reference in referenced:
-                    raise ValueError(
-                        f"Report section references an item more than once: {item.reference_id}"
-                    )
-                referenced.add(reference)
-        content = analysis.report_content.model_copy(update={"plan": plan}, deep=True)
-        review_current = reviews_are_current(content, analysis.report_reviews)
-        if analysis.report_package_path:
-            _write_json(
-                Path(analysis.report_package_path) / "report.json",
-                plan.model_dump(mode="json"),
-            )
-        return self.save(
-            analysis.model_copy(
-                update={
-                    "report_content": content,
-                    "review_stale": not review_current,
-                    "report_freshness": analysis.report_freshness.model_copy(
-                        update={
-                            "review": FreshnessLayer(
-                                status="current" if review_current else "stale",
-                                input_fingerprint=content.evidence_fingerprint,
-                            ),
-                            "draft": FreshnessLayer(status="stale"),
-                            "export": FreshnessLayer(
-                                status="stale",
-                                input_fingerprint=analysis.report_freshness.export.input_fingerprint,
-                            ),
-                        },
-                        deep=True,
-                    ),
                 },
                 deep=True,
             )
@@ -3063,6 +2285,21 @@ def _metadata_payload(metadata: RecipeMetadata) -> dict[str, Any]:
     }
 
 
+def _drop_retired_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """Open analyses saved by versions that had report review and weekend data."""
+
+    current = {
+        key: value
+        for key, value in raw.items()
+        if key != "review_stale" and not key.startswith(("report_", "weekend_", "exported_"))
+    }
+    current["charts"] = [
+        {key: value for key, value in chart.items() if key != "observations_stale"}
+        for chart in raw.get("charts", [])
+    ]
+    return current
+
+
 def _migrate_loaded_strategy_contracts(analysis: AnalysisWorkspace) -> AnalysisWorkspace:
     """Read legacy tyre-strategy instances through the approved v2 contract."""
 
@@ -3274,169 +2511,6 @@ def _validate_range_parameter(name: str, value: Any) -> None:
         raise ValueError(f"Parameter range start must be before end: {name}")
 
 
-def _report_target_session(analysis: AnalysisWorkspace) -> AnalysisSession:
-    if analysis.report_target_session_id:
-        selected = next(
-            (
-                session
-                for session in analysis.sessions
-                if session.session_id == analysis.report_target_session_id
-            ),
-            None,
-        )
-        if selected is None:
-            raise ValueError("The selected report target session no longer exists.")
-        if str(selected.session.session).strip().lower() not in {"race", "r", "qualifying", "q", "fp1", "fp2", "fp3", "practice 1", "practice 2", "practice 3"}:
-            raise ValueError("Publication reports require one Race, standard Qualifying, or standard Practice session.")
-        return selected
-    supported = [
-        session
-        for session in analysis.sessions
-        if str(session.session.session).strip().lower() in {"race", "r", "qualifying", "q", "fp1", "fp2", "fp3", "practice 1", "practice 2", "practice 3"}
-        and session.snapshot is not None
-    ]
-    if not supported:
-        raise ValueError("A loaded Race, standard Qualifying, or standard Practice session is required to build the report.")
-    return supported[0]
-
-
-def _report_result_sources(
-    analysis_root: Path,
-    analysis: AnalysisWorkspace,
-    target_session_id: str,
-) -> list[ResultSource]:
-    sources: list[ResultSource] = []
-    for chart in analysis.charts:
-        if (
-            chart.generation_state != "generated"
-            or target_session_id not in chart.target_session_ids
-            or not chart.metadata_path
-        ):
-            continue
-        metadata_path = _resolve_relative_child(analysis_root, chart.metadata_path)
-        if not metadata_path.exists():
-            continue
-        try:
-            raw = json.loads(metadata_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if not isinstance(raw, dict):
-            continue
-        sources.append(
-            ResultSource(
-                target_session_id=target_session_id,
-                chart_instance_id=chart.chart_instance_id,
-                artifact_id=chart.artifact_id,
-                title=str(raw.get("title") or chart.name),
-                image_path=chart.image_path,
-                metadata_path=chart.metadata_path,
-                metadata=raw,
-            )
-        )
-    return sources
-
-
-def _foundational_report_result_types(session_name: str) -> set[str]:
-    """Return session facts kept for correctness outside narrative chart scope."""
-
-    normalized = session_name.strip().lower()
-    if normalized in {"race", "r"}:
-        return set(RACE_FOUNDATIONAL_RESULT_TYPES)
-    if normalized in {"qualifying", "q"}:
-        return {
-            "qualifying_segment_classification",
-            "qualifying_conditions",
-            "qualifying_deleted_laps",
-            "qualifying_interruptions",
-        }
-    if normalized in {
-        "fp1",
-        "fp2",
-        "fp3",
-        "practice 1",
-        "practice 2",
-        "practice 3",
-    }:
-        return {
-            "practice_classification",
-            "practice_conditions",
-            "practice_interruptions",
-        }
-    return set()
-
-
-def _analysis_manifest(
-    analysis_root: Path,
-    analysis: AnalysisWorkspace,
-    *,
-    status: Literal["succeeded", "partially_succeeded", "failed"],
-) -> ArtifactManifest:
-    artifacts = [
-        ChartArtifactEntry(
-            artifact_id=chart.artifact_id or chart.chart_instance_id,
-            recipe_id=chart.recipe_id,
-            image_path=chart.image_path or "",
-            metadata_path=chart.metadata_path or "",
-        )
-        for chart in analysis.charts
-        if chart.generation_state == "generated"
-        and chart.artifact_id
-        and chart.image_path
-        and chart.metadata_path
-    ]
-    first_session = analysis.sessions[0] if analysis.sessions else None
-    return ArtifactManifest(
-        run_id=f"{analysis.analysis_id}-export",
-        status=status,
-        framework_version=_framework_version(),
-        configuration_hash=_hash_payload(analysis.model_dump(mode="json")),
-        session={
-            "season": first_session.session.season if first_session else 0,
-            "event": first_session.session.event if first_session else "unknown",
-            "session": first_session.session.session if first_session else "unknown",
-        },
-        requested_recipes=[chart.recipe_id for chart in analysis.charts],
-        artifacts=artifacts,
-        recipes=[
-            RecipeRunEntry(
-                recipe_id=chart.recipe_id,
-                status="produced" if chart.generation_state == "generated" else "failed",
-                artifact_id=chart.artifact_id,
-                error="; ".join(chart.errors) if chart.errors else None,
-            )
-            for chart in analysis.charts
-        ],
-        analysis_id=analysis.analysis_id,
-        analysis_path=str(analysis_root),
-        sessions=[session.model_dump(mode="json") for session in analysis.sessions],
-        chart_instances=[chart.model_dump(mode="json") for chart in analysis.charts],
-    )
-
-
-def _materialize_package_artifacts(
-    analysis_root: Path,
-    package_dir: Path,
-    manifest: ArtifactManifest,
-) -> None:
-    charts_dir = _resolve_relative_child(package_dir, "charts")
-    if charts_dir.exists():
-        if not charts_dir.is_dir():
-            raise ValueError(f"Package charts path is not a directory: {charts_dir}")
-        shutil.rmtree(charts_dir)
-    charts_dir.mkdir(parents=True, exist_ok=True)
-
-    for artifact in manifest.artifacts:
-        for relative_path in (artifact.image_path, artifact.metadata_path):
-            if not relative_path:
-                continue
-            source = _resolve_relative_child(analysis_root, relative_path)
-            if not source.exists() or not source.is_file():
-                raise ValueError(f"Generated chart asset is missing: {relative_path}")
-            destination = _resolve_relative_child(package_dir, relative_path)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, destination)
-
-
 def _resolve_relative_child(root: Path, relative_path: str) -> Path:
     path = Path(relative_path)
     if path.is_absolute():
@@ -3448,32 +2522,6 @@ def _resolve_relative_child(root: Path, relative_path: str) -> Path:
     except ValueError as exc:
         raise ValueError(f"Path escapes root: {relative_path}") from exc
     return candidate
-
-
-def _stale_report_freshness(current: ReportFreshness) -> ReportFreshness:
-    return ReportFreshness(
-        evidence=FreshnessLayer(
-            status="stale", input_fingerprint=current.evidence.input_fingerprint
-        ),
-        review=FreshnessLayer(
-            status="stale", input_fingerprint=current.review.input_fingerprint
-        ),
-        selection=FreshnessLayer(
-            status="stale", input_fingerprint=current.selection.input_fingerprint
-        ),
-        editorial=FreshnessLayer(
-            status="stale", input_fingerprint=current.editorial.input_fingerprint
-        ),
-        publication=FreshnessLayer(
-            status="stale", input_fingerprint=current.publication.input_fingerprint
-        ),
-        draft=FreshnessLayer(
-            status="stale", input_fingerprint=current.draft.input_fingerprint
-        ),
-        export=FreshnessLayer(
-            status="stale", input_fingerprint=current.export.input_fingerprint
-        ),
-    )
 
 
 def _global_preset_root() -> Path:
