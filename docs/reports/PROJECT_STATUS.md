@@ -7,14 +7,12 @@
 Reports may be updated by agents when useful, but they must not become the
 authoritative source of project truth. Regenerate this with `/status`.
 
-_Last updated: 2026-12-25._
+_Last updated: 2026-12-26._
 
 ## Snapshot
 
-- **Current phase:** SPEC-022 is in review, with its implementation in the same
-  pull request.
-- **Linked specs:** SPEC-001 to SPEC-008 are implemented. SPEC-022 supersedes
-  SPEC-009 to SPEC-021.
+- **Current phase:** SPEC-023, media in session reports, is approved. No code yet.
+- **Linked specs:** SPEC-001 to SPEC-008 and SPEC-022 are implemented. SPEC-022
+  supersedes SPEC-009 to SPEC-021.
 - **Canonical branch:** `chatbot`.
-- **Recommended next action:** the owner reviews and merges the SPEC-022 pull
-  request. After that, SPEC-022 moves to `docs/specs/implemented/`.
+- **Recommended next action:** implement SPEC-023 in its own pull request.

@@ -2,11 +2,11 @@
 doc_type: spec
 spec_id: SPEC-022
 title: One-Step Session Reports
-status: In Review
+status: Implemented
 owner: Nelson Jeanrenaud
 related_issue:
-related_prs: []
-delivery_refs: []
+related_prs: [1]
+delivery_refs: [02c4ba5]
 affected_components:
   - session_report
   - data_ingestion
@@ -368,8 +368,8 @@ None.
 
 ## Human decisions required
 
-- [ ] Approve this specification and the removal of the earlier report workflow,
-      by merging the pull request.
+- [x] Approve this specification and the removal of the earlier report workflow,
+      by merging the pull request. Approved on 2026-12-26: PR 1 merged as `02c4ba5`.
 
 ## Conflict check
 
@@ -455,4 +455,4 @@ None.
 - [x] Open questions are resolved or explicitly deferred.
 - [x] Verification matrix covers every requirement.
 - [x] Conflict check completed.
-- [ ] Human approval recorded before status set to Approved.
+- [x] Human approval recorded before status set to Approved.

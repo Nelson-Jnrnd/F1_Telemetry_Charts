@@ -7,18 +7,18 @@
 Reports may be updated by agents when useful, but they must not become the
 authoritative source of project truth. Regenerate this with `/spec-report`.
 
-_Last updated: 2026-12-25._
+_Last updated: 2026-12-26._
 
 ```
 Spec report
 
 Draft:               none
-In review:           SPEC-022
-Approved:            none
+In review:           none
+Approved:            SPEC-023
 In implementation:   none
-Implemented:         SPEC-001; SPEC-002; SPEC-003; SPEC-004; SPEC-005; SPEC-006; SPEC-007; SPEC-008
+Implemented:         SPEC-001; SPEC-002; SPEC-003; SPEC-004; SPEC-005; SPEC-006; SPEC-007; SPEC-008; SPEC-022
 Superseded:          SPEC-009 to SPEC-021
-Needs human decision: SPEC-022 approval
+Needs human decision: none
 Missing verification: none identified
 Potential blockers:   none
 ```
