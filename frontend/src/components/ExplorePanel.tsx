@@ -208,11 +208,17 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
         )}
 
         {image && settled && (
-          <img
-            src={`/api/reports/${report.report_id}/files/${image.path}`}
-            alt={`${image.title}. ${settled.basis}`}
-            className="w-full rounded-md"
-          />
+          <picture>
+            <source
+              media="(max-width: 640px)"
+              srcSet={`/api/reports/${report.report_id}/files/${image.path.replace("charts/", "charts/phone/")}`}
+            />
+            <img
+              src={`/api/reports/${report.report_id}/files/${image.path}`}
+              alt={`${image.title}. ${settled.basis}`}
+              className="w-full rounded-md"
+            />
+          </picture>
         )}
 
         {settled && settled.cautions.length > 0 && (

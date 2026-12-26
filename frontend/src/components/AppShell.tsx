@@ -25,7 +25,7 @@ export function AppShell({ page, setPage, sidebarContent, detail, children }: Ap
   return (
     <main
       className={cn(
-        "grid min-h-screen grid-cols-1 bg-surface text-ink",
+        "grid min-h-screen grid-cols-1 content-start bg-surface text-ink",
         collapsed
           ? detail
             ? "lg:grid-cols-[64px_minmax(0,1fr)_340px]"

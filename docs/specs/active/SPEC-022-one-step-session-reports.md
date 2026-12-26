@@ -292,7 +292,8 @@ A Formula 1 analyst or fan who works on a local machine.
 ### UX-002: Readable charts
 
 - **Statement:** Report charts must tell teammates apart without colour alone and
-  must be available in a dark and a light theme.
+  must be available in a dark and a light theme. On a phone, the report must show
+  a narrow version of each chart, with text that can be read without zooming.
 - **Rationale:** Teammates share a team colour.
 - **Acceptance criteria:** The second driver of a team uses a dashed line.
 - **Verification method:** Inspection of generated reports.
@@ -344,7 +345,7 @@ specification by merging its pull request.
 | API-003 | Operations work | Automated test | `test_a_takeaway_goes_from_a_view_into_the_report` | `tests/test_workbench_api.py` | |
 | API-002 | Version 2.0 only | Automated test | `tests.test_llm_contract` | `tests/test_llm_contract.py` | |
 | UX-001 | Usable on desktop and phone | Browser check | Chromium at 1440 px and 390 px | Implementation notes | |
-| UX-002 | Teammates and themes readable | Inspection | Generated reports | Implementation notes | |
+| UX-002 | Teammates, themes and phone charts readable | Inspection, automated test | `test_phones_get_narrow_charts_and_folded_long_tables` | Implementation notes | |
 
 ## Test plan
 
@@ -428,6 +429,10 @@ stay available as custom charts.
 - **Exploration check:** on Bahrain 2022, each answer took under 0.1 s once the
   session was loaded, and adding a takeaway took about a second. Checked in
   Chromium at 1440 px and 390 px.
+- **Playtest, 2026-12-26:** a full run on São Paulo 2022 at 390 px, from an empty
+  folder to a report with three takeaways. It led to narrow charts for phones,
+  folded long tables, a takeaway chart that shows the chosen part large, and a
+  form that folds away once a report exists.
 - **Browser check:** a report was built and read at 1440 px and at 390 px, with no
   horizontal overflow and no page errors.
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, ExternalLink, FileText } from "lucide-react";
+import { Download, ExternalLink, FileText, Plus } from "lucide-react";
 import * as api from "../api";
 import { ExplorePanel } from "../components/ExplorePanel";
 import { Button } from "../components/ui/Button";
@@ -25,11 +25,14 @@ export function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [current, setCurrent] = useState<ReportSummary | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [tab, setTab] = useState<"explore" | "report">("explore");
 
   const event = events.find((item) => item.event_name === eventName);
   const sessions = event ? pastSessions(event, new Date()) : [];
   const running = job?.status === "running";
+  const showForm = loaded && (!current || formOpen || running || error !== null);
 
   useEffect(() => {
     api
@@ -38,7 +41,8 @@ export function ReportsPage() {
         setReports(items);
         setCurrent((shown) => shown ?? items[0] ?? null);
       })
-      .catch((reason) => setError(errorText(reason)));
+      .catch((reason) => setError(errorText(reason)))
+      .finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -83,6 +87,7 @@ export function ReportsPage() {
         if (next.status === "failed") setError(next.message);
         if (next.status === "done" && next.report) {
           setCurrent(next.report);
+          setFormOpen(false);
           setReports(await api.getReports());
         }
       } catch (reason) {
@@ -126,7 +131,7 @@ export function ReportsPage() {
 
   return (
     <div className="grid gap-4">
-      <form
+      {showForm && <form
         className="grid gap-4 rounded-lg border border-line bg-panel p-4"
         onSubmit={(submitted) => {
           submitted.preventDefault();
@@ -206,10 +211,15 @@ export function ReportsPage() {
             {error}
           </p>
         )}
-      </form>
+      </form>}
 
       {reports.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Reports">
+          {!showForm && (
+            <Button className="h-auto shrink-0" icon={<Plus className="h-4 w-4" />} onClick={() => setFormOpen(true)}>
+              New report
+            </Button>
+          )}
           {reports.map((report) => (
             <button
               key={report.report_id}

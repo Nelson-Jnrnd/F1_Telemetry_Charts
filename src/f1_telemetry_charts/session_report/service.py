@@ -6,6 +6,7 @@ import csv
 import json
 import re
 import shutil
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -34,6 +35,8 @@ BUILDERS: dict[str, Callable[[SessionDataset, Style, list[str]], SessionReport]]
 }
 REPORT_FILE = "report.json"
 CHART_DPI = 160
+PHONE_WIDTH = 5.4
+PHONE_DPI = 200
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,7 @@ class WrittenReport:
 def report_id(dataset: SessionDataset) -> str:
     meta = dataset.metadata
     text = f"{meta.season}-{meta.event}-{meta.session}".lower()
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
 
 
@@ -144,6 +148,7 @@ def save_takeaways(
         for name, path in ready.items():
             if name not in names:
                 path.unlink()
+                page.phone_version(path).unlink(missing_ok=True)
         images |= {name: path for name, path in ready.items() if name in names}
         missing = [chart for chart in wanted if chart.chart_id not in images]
         images |= _draw_charts(missing, report, style, draft / "charts")
@@ -272,36 +277,50 @@ def _draw_charts(
 ) -> dict[str, Path]:
     from matplotlib import rc_context
 
-    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "phone").mkdir(parents=True, exist_ok=True)
     images: dict[str, Path] = {}
     with rc_context(draw.rc_params()):
         for index, chart in enumerate(charts, start=1):
             progress(f"Drawing chart {index} of {len(charts)}")
-            figure = draw.new_figure(chart.size, style)
-            figure.suptitle(
-                f"{chart.title}\n",
-                x=0.012,
-                ha="left",
-                fontsize=16,
-                fontweight="semibold",
-                color=style.theme.ink,
-            )
-            figure.text(
-                0.012,
-                1 - 0.52 / chart.size[1],
-                f"{report.title} · {report.subtitle}",
-                va="center",
-                fontsize=11,
-                color=style.theme.muted,
-            )
-            chart.draw(figure, style)
             name = chart.chart_id
             if not name.startswith("takeaway-"):
                 name = f"{index:02d}-{name}"
             path = directory / f"{name}.png"
-            figure.savefig(path, dpi=CHART_DPI, facecolor=style.theme.surface)
+            _draw_chart(chart, chart.size, CHART_DPI, report, style, path)
+            # A wide chart shrinks to unreadable text on a phone, so draw it narrow too.
+            narrow = (PHONE_WIDTH, chart.size[1] * 0.85)
+            _draw_chart(chart, narrow, PHONE_DPI, report, style, page.phone_version(path))
             images[chart.chart_id] = path
     return images
+
+
+def _draw_chart(
+    chart: Chart,
+    size: tuple[float, float],
+    dpi: int,
+    report: SessionReport,
+    style: Style,
+    path: Path,
+) -> None:
+    figure = draw.new_figure(size, style)
+    figure.suptitle(
+        f"{chart.title}\n",
+        x=0.012,
+        ha="left",
+        fontsize=16 if size == chart.size else 14,
+        fontweight="semibold",
+        color=style.theme.ink,
+    )
+    figure.text(
+        0.012,
+        1 - 0.52 / size[1],
+        f"{report.title} · {report.subtitle}",
+        va="center",
+        fontsize=11,
+        color=style.theme.muted,
+    )
+    chart.draw(figure, style)
+    figure.savefig(path, dpi=dpi, facecolor=style.theme.surface)
 
 
 def _write_tables(report: SessionReport, directory: Path) -> None:

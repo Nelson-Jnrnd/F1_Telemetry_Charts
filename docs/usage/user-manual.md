@@ -36,7 +36,8 @@ With the Windows launcher, open a terminal in the project folder and run
    detailed comparisons. The top finishers are used otherwise.
 3. Select **Generate report**.
 
-The session opens in **Explore**. The **Report** tab shows the page. **Open** shows it in its own tab and
+The form then folds away; **New report** opens it again. The session opens in
+**Explore**. The **Report** tab shows the page. **Open** shows it in its own tab and
 **Download** gives a ZIP file with the page, the charts and the tables. Earlier
 reports stay listed. Generating the same session again replaces its report.
 

@@ -25,7 +25,7 @@ from f1_telemetry_charts.session_report.metrics import (
     traffic_laps,
 )
 from f1_telemetry_charts.session_report.race import RaceData
-from f1_telemetry_charts.session_report.service import build_report
+from f1_telemetry_charts.session_report.service import build_report, report_id
 from tests import synthetic
 
 FIXTURE = Path("tests/fixtures/2023_bahrain_race_dataset.json")
@@ -302,6 +302,25 @@ class WrittenReportTests(unittest.TestCase):
                 for chart in written.summary["charts"]:
                     self.assertIn(chart["path"], markdown)
         self.assertEqual(len(list_reports(self.root)), 3)
+
+    def test_phones_get_narrow_charts_and_folded_long_tables(self) -> None:
+        written = write_report(synthetic.race(), self.root)
+        wide = list((written.path / "charts").glob("*.png"))
+        narrow = {path.name for path in (written.path / "charts" / "phone").glob("*.png")}
+        self.assertEqual({path.name for path in wide}, narrow)
+        content = written.html.read_text(encoding="utf-8")
+        self.assertEqual(content.count('<source media="(max-width: 640px)"'), len(wide))
+        rows = [
+            len(table.rows)
+            for section in build_report(synthetic.race())[0].sections
+            for table in section.tables
+        ]
+        self.assertEqual(content.count("<details"), sum(count > 24 for count in rows))
+
+    def test_accents_stay_readable_in_the_folder_name(self) -> None:
+        dataset = synthetic.race()
+        dataset.metadata.event = "São Paulo Grand Prix"
+        self.assertIn("-sao-paulo-grand-prix-", report_id(dataset))
 
     def test_source_text_is_escaped(self) -> None:
         dataset = synthetic.practice()

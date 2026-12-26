@@ -155,11 +155,22 @@ class TakeawayTests(unittest.TestCase):
         self.assertEqual(len(list((self.written.path / "charts").glob("takeaway-*.png"))), 1)
         self.assertEqual([item.name for item in self.root.iterdir()], [self.written.path.name])
 
+    def test_a_chosen_part_is_drawn_large(self) -> None:
+        from f1_telemetry_charts.session_report import draw
+        from f1_telemetry_charts.session_report.style import THEMES, build_style
+
+        style = build_style(self.dataset, THEMES["dark"])
+        answer = self.explorer.answer(View(kind="gap", start=5, end=12))
+        figure = draw.new_figure((11, 5), style)
+        self.explorer.chart_for(answer).draw(figure, style)
+        low, high = figure.axes[0].get_xlim()
+        self.assertTrue(answer.x_range[0] <= low <= 5 and 12 <= high < answer.x_range[1])
+
     def test_removing_a_takeaway_removes_its_chart(self) -> None:
         self.save(TakeawayDraft(text="One", view=View(kind="gap")))
         summary = self.save()
         self.assertEqual(summary["takeaways"], [])
-        self.assertFalse(list((self.written.path / "charts").glob("takeaway-*.png")))
+        self.assertFalse(list((self.written.path / "charts").rglob("takeaway-*.png")))
         self.assertNotIn("Takeaways", self.page())
 
     def test_building_the_report_again_keeps_the_takeaways(self) -> None:

@@ -118,10 +118,18 @@ def end_labels(
 def shade_periods(
     axes: Any, periods: Iterable[tuple[str, int, int]], style: Style
 ) -> None:
+    labels: list[tuple[list[str], int, int]] = []
     for label, start, end in periods:
         axes.axvspan(start - 0.5, end + 0.5, color=style.theme.muted, alpha=0.16, lw=0)
+        if labels and start - labels[-1][2] <= 3:
+            # Periods that touch share one label, such as VSC/SC.
+            names, first, _ = labels[-1]
+            labels[-1] = (names if label in names else [*names, label], first, end)
+        else:
+            labels.append(([label], start, end))
+    for names, start, end in labels:
         axes.annotate(
-            label,
+            "/".join(names),
             ((start + end) / 2, 1.0),
             xycoords=("data", "axes fraction"),
             xytext=(0, 3),
@@ -149,6 +157,9 @@ def stint_bars(
 ) -> None:
     """Draw one row of tyre stints per driver, first driver on top."""
 
+    longest = max((start + length for _, bars in rows for start, length, _ in bars), default=1)
+    # About 0.35 inch of bar is needed for its text.
+    shortest = 0.35 * longest / (axes.figure.get_figwidth() * 0.85)
     for row, (_, bars) in enumerate(rows):
         for start, length, compound in bars:
             fill = compound_color(compound)
@@ -171,7 +182,7 @@ def stint_bars(
                     edgecolor=style.theme.faint,
                     linewidth=0.8,
                 )
-            if length >= 3:
+            if length >= shortest:
                 axes.text(
                     start + length / 2,
                     row,

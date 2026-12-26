@@ -14,6 +14,7 @@ from f1_telemetry_charts.session_report.models import (
 from f1_telemetry_charts.session_report.style import Theme
 
 STRENGTH_LABELS = {"close": "Too close to call", "few laps": "Few laps"}
+LONG_TABLE_ROWS = 24  # more than one row per driver
 TEXT_COLUMNS = {
     "Driver", "Team", "Tyre", "Tyres", "Status", "Quicker", "Slower", "Reading",
 }
@@ -77,6 +78,9 @@ document.querySelectorAll("figure button").forEach((button) => {{
     zoom.showModal();
   }});
 }});
+window.addEventListener("beforeprint", () => {{
+  document.querySelectorAll("details").forEach((table) => {{ table.open = true; }});
+}});
 zoom.addEventListener("click", (event) => {{ if (event.target.tagName !== "IMG") zoom.close(); }});
 </script>
 </body>
@@ -130,14 +134,27 @@ def _takeaway_html(item: Takeaway, charts: dict[str, Path]) -> str:
 
 
 def _figure_html(chart_id: str | None, title: str, caption: str, path: Path) -> str:
-    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    phone = phone_version(path)
+    source = (
+        f'<source media="(max-width: 640px)" srcset="{_data_uri(phone)}">'
+        if phone.is_file()
+        else ""
+    )
     # A chart can also illustrate a takeaway, and an id may appear only once.
     anchor = f' id="chart-{chart_id}"' if chart_id else ""
     return (
         f'<figure{anchor}><h3 class="sr">{escape(title)}</h3>'
         f'<button type="button" aria-label="Enlarge {escape(title)}">'
-        f'<img src="data:image/png;base64,{data}" alt="{escape(title)}. {escape(caption)}"></button><p>{escape(caption)}</p></figure>'
+        f'<picture>{source}<img src="{_data_uri(path)}" alt="{escape(title)}. {escape(caption)}"></picture></button><p>{escape(caption)}</p></figure>'
     )
+
+
+def phone_version(path: Path) -> Path:
+    return path.parent / "phone" / path.name
+
+
+def _data_uri(path: Path) -> str:
+    return f"data:image/png;base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
 
 
 def _table_html(table: Table) -> str:
@@ -156,11 +173,16 @@ def _table_html(table: Table) -> str:
         for row in table.rows
     )
     note = f"<p>{escape(table.note)}</p>" if table.note else ""
-    return (
-        f'<div class="table"><h3>{escape(table.title)}</h3>{note}'
-        f'<div class="scroll" tabindex="0" role="region" aria-label="{escape(table.title)}">'
-        f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></div>"
+    content = (
+        f'{note}<div class="scroll" tabindex="0" role="region" aria-label="{escape(table.title)}">'
+        f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
     )
+    if len(table.rows) > LONG_TABLE_ROWS:
+        return (
+            f'<details class="table"><summary><h3>{escape(table.title)}</h3> '
+            f'<span class="tag">{len(table.rows)}</span></summary>{content}</details>'
+        )
+    return f'<div class="table"><h3>{escape(table.title)}</h3>{content}</div>'
 
 
 def _css(theme: Theme) -> str:
@@ -198,6 +220,9 @@ figure img {{ display: block; width: 100%; height: auto; }}
 .table {{ margin: 0 0 32px; }}
 .table p {{ margin: 2px 0 10px; }}
 .table h3 + .scroll {{ margin-top: 10px; }}
+details.table {{ margin: 0 0 12px; }}
+summary {{ padding: 10px 0; cursor: pointer; }}
+summary h3 {{ display: inline; }}
 .scroll {{ overflow-x: auto; }}
 table {{ border-collapse: collapse; min-width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }}
 th, td {{ padding: 7px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid {theme.grid}; }}
@@ -209,6 +234,7 @@ dialog {{ width: 100vw; height: 100dvh; max-width: none; max-height: none; paddi
 dialog div {{ width: 100%; height: 100%; overflow: auto; display: grid; }}
 dialog img {{ margin: auto; min-width: min(100%, 1100px); max-width: none; width: max(100%, 900px); }}
 dialog button {{ position: fixed; top: 12px; right: 12px; min-height: 44px; padding: 0 16px; border: 1px solid {theme.faint}; border-radius: 6px; background: {theme.panel}; color: {theme.ink}; font: inherit; }}
+@media (max-width: 640px) {{ th, td {{ padding: 6px; }} table {{ font-size: 13px; }} }}
 @media print {{ nav, dialog {{ display: none; }} figure, .table {{ break-inside: avoid; }} }}
 @media (prefers-reduced-motion: reduce) {{ html {{ scroll-behavior: auto; }} }}
 """

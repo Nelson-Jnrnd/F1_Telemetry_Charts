@@ -96,10 +96,12 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
             {answer.periods.map(([label, from, to]) => (
               <g key={`${label}${from}`}>
                 <rect x={x(Math.max(from - 0.5, low))} y={TOP} width={x(Math.min(to + 0.5, high)) - x(Math.max(from - 0.5, low))} height={heights[0]} fill="#5d6b7c" opacity="0.14" />
-                <text x={x((from + to) / 2)} y={TOP - 6} textAnchor="middle" className="fill-muted text-[12px]">
-                  {label}
-                </text>
               </g>
+            ))}
+            {periodLabels(answer.periods, x).map(({ label, at }) => (
+              <text key={at} x={at} y={TOP - 6} textAnchor="middle" className="fill-muted text-[12px]">
+                {label}
+              </text>
             ))}
             {answer.marks.map(([label, at]) => (
               <g key={label}>
@@ -131,7 +133,7 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
               <line key={index} x1={x(edge)} x2={x(edge)} y1={TOP} y2={height - BOTTOM} stroke="#2563eb" strokeWidth="2" />
             ))}
             {pointer !== null && <line x1={x(pointer)} x2={x(pointer)} y1={TOP} y2={height - BOTTOM} stroke={INK} strokeDasharray="2 3" />}
-            {ticks(low, high, Math.max(Math.floor(plot / 70), 2)).map((value) => (
+            {ticks(low, high, Math.max(Math.floor(plot / 55), 2)).map((value) => (
               <text key={value} x={x(value)} y={height - BOTTOM + 16} textAnchor="middle" className="fill-muted text-[12px]">
                 {value}
               </text>
@@ -144,6 +146,20 @@ export function RangeChart({ answer, drivers, onRange }: RangeChartProps) {
       </div>
     </div>
   );
+}
+
+/** Periods that touch share one label, such as VSC/SC. */
+function periodLabels(periods: ReportAnswer["periods"], x: (value: number) => number) {
+  const labels: { label: string; at: number }[] = [];
+  for (const [label, from, to] of periods) {
+    const at = x((from + to) / 2);
+    const last = labels[labels.length - 1];
+    if (last && at - last.at < 34) {
+      if (!last.label.split("/").includes(label)) last.label += `/${label}`;
+      last.at = (last.at + at) / 2;
+    } else labels.push({ label, at });
+  }
+  return labels;
 }
 
 type PanelLinesProps = {

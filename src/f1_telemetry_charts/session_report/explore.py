@@ -60,6 +60,7 @@ TRAFFIC_DOUBT_SHARE = 0.4
 TYRE_AGE_DOUBT_LAPS = 5
 LAP_GAIN_DOUBT_SECONDS = 0.03
 STEADY_GAP_SECONDS = 0.3
+RANGE_MARGIN = 0.2
 SLOW_CORNER_KPH = 150.0
 # A driver needs this many samples in a lap for a corner-by-corner comparison.
 MIN_TRACE_SAMPLES = 100
@@ -421,7 +422,10 @@ class Explorer:
             for stop in race.stops
             if stop.driver in drivers and start - 1 < stop.lap <= end
         ]
-        cautions = [f"{driver} stopped on lap {lap}" for driver, lap in stops]
+        cautions = [
+            f"{driver} stopped on {_lap_list([lap for name, lap in stops if name == driver])}"
+            for driver in dict.fromkeys(name for name, _ in stops)
+        ]
         cautions += [
             f"{name} on {_laps(a, b, bare=True)}"
             for name, a, b in race.periods
@@ -685,6 +689,10 @@ def _laps(start: float, end: float, *, bare: bool = False) -> str:
     return text if bare else f"on {text}"
 
 
+def _lap_list(laps: list[int]) -> str:
+    return f"{'lap' if len(laps) == 1 else 'laps'} {join_names([str(lap) for lap in laps])}"
+
+
 def _pace_text(
     paces: list[Pace],
     where: str,
@@ -796,12 +804,23 @@ def _draw_answer(figure: Any, answer: Answer, style: Style) -> None:
     low, high = answer.x_range
     start, end = answer.view.start, answer.view.end
     part = (start, end) != (low, high)
+    if part:
+        # Show the chosen part large, with some of what comes before and after.
+        margin = max((end - start) * RANGE_MARGIN, (high - low) * 0.03)
+        low, high = max(low, start - margin), min(high, end + margin)
     for row, panel in enumerate(panels):
         axes = grid[row][0]
         draw.style_axes(axes, style)
         if row == 0:
-            draw.shade_periods(axes, answer.periods, style)
+            periods = [
+                (label, max(a, low), min(b, high))
+                for label, a, b in answer.periods
+                if b >= low and a <= high
+            ]
+            draw.shade_periods(axes, periods, style)
         for label, x in answer.marks:
+            if not low <= x <= high:
+                continue
             axes.axvline(x, color=style.theme.grid, linewidth=0.8, zorder=0)
             if row == 0:
                 axes.annotate(
@@ -810,7 +829,14 @@ def _draw_answer(figure: Any, answer: Answer, style: Style) -> None:
                 )
         if part:
             axes.axvspan(start, end, color=style.theme.accent, alpha=0.16, lw=0)
-        if panel.unit == "seconds":
+        shown = [
+            y for series in panel.series for x, y in series.points
+            if y is not None and low <= x <= high
+        ]
+        if part and shown:
+            pad = (max(shown) - min(shown) or 1) * 0.08
+            axes.set_ylim(min(shown) - pad, max(shown) + pad)
+        if panel.unit == "seconds" and (not part or min(shown, default=0) <= 0 <= max(shown, default=0)):
             axes.axhline(0, color=style.theme.faint, linewidth=1)
         used: set[str] = set()
         for series in panel.series:
