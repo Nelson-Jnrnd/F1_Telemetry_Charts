@@ -1,0 +1,234 @@
+{
+  "bluesky": {
+    "posts": [
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/bbb",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T18:00:00.000Z",
+          "text": "Start from the banking"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.video#view",
+          "playlist": "https://video.bsky.app/1/playlist.m3u8",
+          "thumbnail": "https://video.bsky.app/1/thumbnail.jpg"
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/aaa",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T09:00:00Z",
+          "text": "Grandstand view"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.images#view",
+          "images": [
+            {
+              "thumb": "https://cdn.bsky.app/img/1",
+              "fullsize": "https://cdn.bsky.app/img/1f",
+              "alt": ""
+            }
+          ]
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/ccc",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-24T10:00:00Z",
+          "text": "Look at this"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.recordWithMedia#view",
+          "record": {},
+          "media": {
+            "$type": "app.bsky.embed.images#view",
+            "images": [
+              {
+                "thumb": "https://cdn.bsky.app/img/1",
+                "fullsize": "https://cdn.bsky.app/img/1f",
+                "alt": ""
+              }
+            ]
+          }
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/ddd",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T10:00:00Z",
+          "text": "No media"
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/eee",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T10:00:00Z",
+          "text": "A link"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.external#view",
+          "external": {
+            "uri": "https://example.org"
+          }
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/fff",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-07-01T10:00:00Z",
+          "text": "Too early"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.images#view",
+          "images": [
+            {
+              "thumb": "https://cdn.bsky.app/img/1",
+              "fullsize": "https://cdn.bsky.app/img/1f",
+              "alt": ""
+            }
+          ]
+        },
+        "labels": []
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/ggg",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T10:00:00Z",
+          "text": "Labelled"
+        },
+        "embed": {
+          "$type": "app.bsky.embed.images#view",
+          "images": [
+            {
+              "thumb": "https://cdn.bsky.app/img/1",
+              "fullsize": "https://cdn.bsky.app/img/1f",
+              "alt": ""
+            }
+          ]
+        },
+        "labels": [
+          {
+            "val": "graphic-media"
+          }
+        ]
+      },
+      {
+        "uri": "at://did:plc:x/app.bsky.feed.post/hhh",
+        "author": {
+          "handle": "fan.example",
+          "displayName": "Fan One"
+        },
+        "record": {
+          "createdAt": "2026-08-23T10:00:00Z",
+          "text": "Bad preview"
+        },
+        "embed": {
+          "images": [
+            {
+              "thumb": "javascript:alert(1)"
+            }
+          ]
+        },
+        "labels": []
+      }
+    ]
+  },
+  "mastodon": [
+    {
+      "url": "https://mastodon.example/@fan/1",
+      "created_at": "2026-08-23T12:00:00.000Z",
+      "content": "<p>Orange everywhere</p><p>Turn 3 &amp; more<script></script></p>",
+      "sensitive": false,
+      "account": {
+        "acct": "fan@mastodon.example",
+        "display_name": "Fan Two"
+      },
+      "media_attachments": [
+        {
+          "type": "image",
+          "preview_url": "https://files.example/small.jpg"
+        }
+      ]
+    },
+    {
+      "url": "https://mastodon.example/@fan/1",
+      "created_at": "2026-08-23T12:00:00.000Z",
+      "content": "<p>Sound only</p>",
+      "sensitive": false,
+      "account": {
+        "acct": "fan@mastodon.example",
+        "display_name": "Fan Two"
+      },
+      "media_attachments": [
+        {
+          "type": "audio",
+          "preview_url": "https://files.example/small.jpg"
+        }
+      ]
+    },
+    {
+      "url": "https://mastodon.example/@fan/1",
+      "created_at": "2026-08-23T12:00:00.000Z",
+      "content": "<p>Sensitive</p>",
+      "sensitive": true,
+      "account": {
+        "acct": "fan@mastodon.example",
+        "display_name": "Fan Two"
+      },
+      "media_attachments": [
+        {
+          "type": "image",
+          "preview_url": "https://files.example/small.jpg"
+        }
+      ]
+    },
+    {
+      "url": "https://mastodon.example/@fan/1",
+      "created_at": "2026-09-20T12:00:00.000Z",
+      "content": "<p>Too late</p>",
+      "sensitive": false,
+      "account": {
+        "acct": "fan@mastodon.example",
+        "display_name": "Fan Two"
+      },
+      "media_attachments": [
+        {
+          "type": "video",
+          "preview_url": "https://files.example/small.jpg"
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,14 @@ from tempfile import mkdtemp
 
 from f1_telemetry_charts.data.events import normalize_session_type
 from f1_telemetry_charts.data.models import SessionDataset
-from f1_telemetry_charts.session_report import draw, page, practice, qualifying, race
+from f1_telemetry_charts.session_report import (
+    draw,
+    media,
+    page,
+    practice,
+    qualifying,
+    race,
+)
 from f1_telemetry_charts.session_report.explore import Explorer
 from f1_telemetry_charts.session_report.models import (
     Chart,
@@ -116,6 +123,7 @@ def write_report(
             [*charts, *_takeaway_charts(report, charts)], report, style, draft / "charts", progress
         )
         _write_tables(report, draft / "data")
+        report = _keep_media(report, draft / "media", target / "media")
         progress("Writing the report")
         summary = _summary(report, dataset, images, target.name, theme, focus or [])
         _write_pages(report, images, style, draft, summary)
@@ -141,6 +149,11 @@ def save_takeaways(
     draft = Path(mkdtemp(prefix=".report-", dir=folder.parent))
     try:
         shutil.copytree(folder, draft, dirs_exist_ok=True)
+        media.collect(
+            [item.media for item in takeaways if item.media],
+            draft / "media",
+            folder.parent / media.UPLOADS,
+        )
         images = {item["id"]: draft / item["path"] for item in summary["charts"]}
         wanted = _takeaway_charts(report, [])
         ready = {path.stem: path for path in (draft / "charts").glob("takeaway-*.png")}
@@ -169,11 +182,15 @@ def _takeaway(explorer: Explorer, draft: TakeawayDraft) -> Takeaway:
     text = draft.text.strip()
     if not text:
         raise ReportError("Write the takeaway first.")
+    if draft.media:
+        media.check_source(draft.media.source)
     answer = explorer.answer(draft.view)
     basis = answer.basis.rstrip(".")
     if answer.cautions:
         basis += f". Keep in mind: {'; '.join(answer.cautions)}"
-    return Takeaway(text, answer.view, basis, answer.strength, explorer.chart_for(answer))
+    return Takeaway(
+        text, answer.view, basis, answer.strength, explorer.chart_for(answer), draft.media
+    )
 
 
 def _kept_takeaway(explorer: Explorer, draft: TakeawayDraft) -> Takeaway:
@@ -182,12 +199,25 @@ def _kept_takeaway(explorer: Explorer, draft: TakeawayDraft) -> Takeaway:
     try:
         return _takeaway(explorer, draft)
     except ReportError as exc:
-        return Takeaway(draft.text, draft.view, f"No chart: {exc}")
+        return Takeaway(draft.text, draft.view, f"No chart: {exc}", media=draft.media)
+
+
+def _keep_media(report: SessionReport, directory: Path, earlier: Path) -> SessionReport:
+    """Carry the media of the earlier report over. A lost file must not lose the words."""
+
+    takeaways = [
+        replace(item, media=None)
+        if item.media and not (earlier / item.media.file).is_file()
+        else item
+        for item in report.takeaways
+    ]
+    media.collect([item.media for item in takeaways if item.media], directory, earlier)
+    return replace(report, takeaways=takeaways)
 
 
 def _saved_drafts(summary: dict) -> list[TakeawayDraft]:
     return [
-        TakeawayDraft(text=item["text"], view=item["view"])
+        TakeawayDraft(text=item["text"], view=item["view"], media=item.get("media"))
         for item in summary.get("takeaways", [])
     ]
 
@@ -209,6 +239,7 @@ def _takeaway_summaries(report: SessionReport) -> list[dict]:
             "view": item.view.model_dump(),
             "basis": item.basis,
             "strength": item.strength,
+            "media": item.media.model_dump() if item.media else None,
         }
         for item in report.takeaways
     ]
@@ -226,7 +257,7 @@ def _write_pages(
     report: SessionReport, images: dict[str, Path], style: Style, folder: Path, summary: dict
 ) -> None:
     (folder / "report.html").write_text(
-        page.render_html(report, images, style.theme), encoding="utf-8"
+        page.render_html(report, images, style.theme, folder / "media"), encoding="utf-8"
     )
     (folder / "report.md").write_text(
         page.render_markdown(

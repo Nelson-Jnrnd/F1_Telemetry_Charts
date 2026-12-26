@@ -62,6 +62,25 @@ f1tc report 2024 Bahrain Q --drivers VER LEC --theme light --open
 are not part of the report. Your takeaways can be edited, reordered and deleted,
 and they stay when you generate the report again.
 
+### Add an image or a video
+
+A takeaway can hold one image or one video. It goes inside the report file.
+
+1. Select **My file** and choose a JPEG, PNG or WebP image, or an MP4, MOV or WebM
+   video.
+2. Cut a video to 30 seconds or less. In **Best laps**, **From the start line** does it
+   for you: pause when the car crosses the start line, select **Now**, choose the
+   driver and select **Cut video**. The cut follows the metres of your range.
+3. Say where the file comes from. The report shows it under the media.
+
+**Search networks** shows posts from Bluesky and Mastodon around the session, and
+links that open a search on Reddit, X, Instagram, TikTok and YouTube. The application
+does not download from them. **Use this post** fills in the source; save the file
+yourself, then add it with **My file**. Official footage stays protected, even when
+someone reposts it.
+
+Set `F1TC_MASTODON_SERVER` to search another Mastodon server.
+
 ### Read a report
 
 - **Takeaways** come first, when you added some. The small line under each chart is

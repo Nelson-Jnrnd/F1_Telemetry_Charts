@@ -6,12 +6,16 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
+from f1_telemetry_charts import social
 from f1_telemetry_charts.data import DataGatewayError
 from f1_telemetry_charts.ui.server import create_app
 from tests import synthetic
+from tests.test_media import film
 
 
 class ReportApiTests(unittest.TestCase):
@@ -101,6 +105,73 @@ class ReportApiTests(unittest.TestCase):
             ).status_code,
             422,
         )
+
+    def _upload(self, address: str, content: bytes, kind: str = "application/octet-stream"):
+        return self.client.post(f"{address}/media", content=content, headers={"Content-Type": kind})
+
+    def test_a_file_goes_from_the_analyst_into_the_report(self) -> None:
+        address = f"/api/reports/{self._run()['report']['report_id']}"
+        sent = self._upload(address, film(self.root / "film.mp4").read_bytes()).json()
+        self.assertEqual((sent["kind"], sent["ready"]), ("video", None))
+        cutting = f"{address}/media/{sent['upload_id']}/cut"
+        by_time = self.client.post(cutting, json={"start": 1, "end": 2})
+        self.assertEqual(by_time.status_code, 200, by_time.text)
+        view = {"kind": "lap", "start": 60, "end": 170}
+        view = self.client.post(f"{address}/explore", json=view).json()["view"]
+        by_line = self.client.post(
+            cutting, json={"line": 0.3, "driver": view["drivers"][0], "view": view}
+        )
+        self.assertEqual(by_line.status_code, 200, by_line.text)
+        ready = by_line.json()
+        self.assertGreater(ready["start"], 0.3)
+        self.assertEqual(self.client.get(f"{address}/media/{ready['file']}").status_code, 200)
+        item = {"file": ready["file"], "source": {"own": True}}
+        saved = self.client.put(
+            f"{address}/takeaways",
+            json={"takeaways": [{"text": "Seen here", "view": view, "media": item}]},
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(self.client.delete(f"{address}/media/{ready['file']}").status_code, 204)
+        self.assertEqual(self.client.get(f"{address}/media/{ready['file']}").status_code, 200)
+        self.assertIn("data:video/mp4", self.client.get(f"{address}/files/report.html").text)
+
+    def test_media_problems_get_a_message(self) -> None:
+        address = f"/api/reports/{self._run()['report']['report_id']}"
+        refused = self._upload(address, b"text")
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn("JPEG", refused.json()["detail"])
+        self.assertEqual(self._upload(address, b"text", "text/plain").status_code, 415)
+        with mock.patch("f1_telemetry_charts.session_report.media.MAX_UPLOAD_BYTES", 10):
+            self.assertEqual(self._upload(address, b"x" * 11).status_code, 413)
+        self.assertEqual(list((self.root / "reports" / ".media").iterdir()), [])
+        gone = f"{address}/media/{'0' * 12}"
+        self.assertEqual(self.client.post(f"{gone}/cut", json={"start": 0, "end": 1}).status_code, 422)
+        self.assertEqual(self.client.post(f"{gone}/cut", json={}).status_code, 422)
+        self.assertEqual(self.client.get(f"{gone}.mp4").status_code, 404)
+        unsaved = {"file": f"{'0' * 12}.jpg", "source": {"own": True}}
+        saving = self.client.put(
+            f"{address}/takeaways",
+            json={"takeaways": [{"text": "Words", "view": {"kind": "lap"}, "media": unsaved}]},
+        )
+        self.assertIn("Add it again", saving.json()["detail"])
+
+    def test_an_image_can_be_removed_before_it_is_saved(self) -> None:
+        address = f"/api/reports/{self._run()['report']['report_id']}"
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8)).save(buffer, "PNG")
+        name = self._upload(address, buffer.getvalue()).json()["ready"]["file"]
+        self.assertEqual(self.client.get(f"{address}/media/{name}").status_code, 200)
+        self.client.delete(f"{address}/media/{name}")
+        self.assertEqual(self.client.get(f"{address}/media/{name}").status_code, 404)
+
+    def test_the_networks_are_searched_for_the_session_of_the_report(self) -> None:
+        address = f"/api/reports/{self._run()['report']['report_id']}"
+        answer = social.Search("TestGP", [], [], [("Reddit", "https://example.org")])
+        with mock.patch.object(social, "search", return_value=answer) as asked:
+            reply = self.client.post(f"{address}/media/search", json={"words": None})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertEqual(reply.json()["words"], "TestGP")
+        self.assertEqual(asked.call_args.args[:2], (2025, "Test Grand Prix"))
 
     def test_files_outside_a_report_are_not_served(self) -> None:
         report_id = self._run()["report"]["report_id"]

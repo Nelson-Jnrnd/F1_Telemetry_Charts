@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import * as api from "../api";
 import { moveItem, toggleDriver } from "../lib/exploration.mjs";
-import type { ReportAnswer, ReportExploration, ReportStrength, ReportSummary, ReportTakeaway, ReportView, ReportViewKind } from "../types";
+import type { ReportAnswer, ReportExploration, ReportMedia, ReportStrength, ReportSummary, ReportTakeawayDraft, ReportView, ReportViewKind } from "../types";
+import { MediaEditor } from "./MediaEditor";
 import { RangeChart } from "./RangeChart";
 import { Button } from "./ui/Button";
 import { Choice } from "./ui/Choice";
@@ -21,6 +22,9 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
   const [view, setView] = useState<ReportView | null>(null);
   const [answer, setAnswer] = useState<ReportAnswer | null>(null);
   const [draft, setDraft] = useState<string | null>(null); // null follows the suggestion
+  const [media, setMedia] = useState<ReportMedia | null>(null);
+  const [mediaOpen, setMediaOpen] = useState(false); // a file still needs a cut or a source
+  const [form, setForm] = useState(0); // a new number gives an empty media form
   const [editing, setEditing] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +66,7 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
     }
   }
 
-  async function save(next: Pick<ReportTakeaway, "text" | "view">[]) {
+  async function save(next: ReportTakeawayDraft[]) {
     setSaving(true);
     try {
       onSaved(await api.saveTakeaways(report.report_id, next));
@@ -78,15 +82,21 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
 
   async function submit() {
     if (!answer) return;
-    const item = { text: text.trim(), view: answer.view };
+    const item = { text: text.trim(), view: answer.view, media };
     const next = editing === null ? [...takeaways, item] : takeaways.map((old, index) => (index === editing ? item : old));
-    if (await save(next)) {
-      setDraft(null);
-      setEditing(null);
-    }
+    if (await save(next)) clear();
+  }
+
+  function clear(kept: ReportMedia | null = null) {
+    setDraft(null);
+    setEditing(null);
+    setMedia(kept);
+    setMediaOpen(false);
+    setForm((number) => number + 1);
   }
 
   function open(next: ReportView, words: string | null, index: number | null) {
+    clear(index === null ? null : takeaways[index].media ?? null);
     setDraft(words);
     setEditing(index);
     show(next);
@@ -234,13 +244,23 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
 
         <div className="grid gap-2">
           <TextAreaField label="Your takeaway" className="min-h-20 text-base" maxLength={1000} value={text} onChange={(event) => setDraft(event.target.value)} />
+          <MediaEditor
+            key={form}
+            reportId={report.report_id}
+            view={settled?.view ?? null}
+            media={media}
+            onChange={(next, open) => {
+              setMedia(next);
+              setMediaOpen(open);
+            }}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
               className="min-h-10"
               icon={<Plus className="h-4 w-4" />}
               loading={saving}
-              disabled={!settled || !text.trim()}
+              disabled={!settled || !text.trim() || mediaOpen}
               onClick={submit}
             >
               {editing === null ? "Add to report" : "Save takeaway"}
@@ -249,10 +269,7 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
               <Button
                 variant="ghost"
                 className="min-h-10"
-                onClick={() => {
-                  setEditing(null);
-                  setDraft(null);
-                }}
+                onClick={() => clear()}
               >
                 Cancel
               </Button>
@@ -280,6 +297,13 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
             {takeaways.map((item, index) => (
               <li key={`${index}-${item.text}`} className="grid gap-1 rounded-md border border-line p-3">
                 <p className="whitespace-pre-line break-words text-sm text-ink">{item.text}</p>
+                {item.media && (
+                  <img
+                    src={api.mediaAddress(report.report_id, item.media.file.replace(".mp4", ".jpg"))}
+                    alt={item.media.file.endsWith(".mp4") ? "Added video" : "Added image"}
+                    className="max-h-24 w-fit max-w-full rounded-md"
+                  />
+                )}
                 {strengthLabels[item.strength] && <Tag>{strengthLabels[item.strength]}</Tag>}
                 <div className="flex">
                   <IconButton label="Edit" disabled={saving} onClick={() => open(item.view, item.text, index)}>
@@ -322,15 +346,12 @@ export function ExplorePanel({ report, onSaved }: ExplorePanelProps) {
   );
 
   function reorder(from: number, to: number) {
-    setEditing(null);
+    if (editing !== null) clear();
     save(moveItem(takeaways, from, to));
   }
 
   function remove(index: number) {
-    if (editing !== null) {
-      setEditing(null);
-      setDraft(null);
-    }
+    if (editing !== null) clear();
     save(takeaways.filter((_, position) => position !== index));
   }
 }

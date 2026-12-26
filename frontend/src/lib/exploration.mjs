@@ -34,6 +34,17 @@ export function readout(panel, x) {
   });
 }
 
+/** What a file adds to the page, as a person would say it. */
+export function fileSize(bytes) {
+  return bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** Seconds from a typed value. A comma works too, and an empty field is not zero. */
+export function seconds(text) {
+  const value = Number(text.trim().replace(",", "."));
+  return text.trim() && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 export function moveItem(items, from, to) {
   if (to < 0 || to >= items.length) return items;
   const next = [...items];

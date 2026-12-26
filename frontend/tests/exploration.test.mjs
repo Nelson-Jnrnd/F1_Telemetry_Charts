@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatValue, moveItem, readout, ticks, toggleDriver } from "../src/lib/exploration.mjs";
+import { fileSize, formatValue, moveItem, readout, seconds, ticks, toggleDriver } from "../src/lib/exploration.mjs";
 
 test("a full comparison replaces the driver chosen first", () => {
   const gap = { kind: "gap", max_drivers: 2 };
@@ -33,4 +33,13 @@ test("the readout skips laps without a time", () => {
 test("takeaways can be reordered", () => {
   assert.deepEqual(moveItem(["a", "b", "c"], 2, 1), ["a", "c", "b"]);
   assert.deepEqual(moveItem(["a", "b"], 0, -1), ["a", "b"]);
+});
+
+test("typed times and file sizes read as a person means them", () => {
+  assert.equal(seconds(" 12,5 "), 12.5);
+  assert.equal(seconds(""), null);
+  assert.equal(seconds("-1"), null);
+  assert.equal(seconds("abc"), null);
+  assert.equal(fileSize(340_000), "340 KB");
+  assert.equal(fileSize(3_340_000), "3.3 MB");
 });

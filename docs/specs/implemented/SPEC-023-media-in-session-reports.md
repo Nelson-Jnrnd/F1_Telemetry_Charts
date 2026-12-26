@@ -2,10 +2,10 @@
 doc_type: spec
 spec_id: SPEC-023
 title: Media in Session Reports
-status: Approved
+status: Implemented
 owner: Nelson Jeanrenaud
 related_issue:
-related_prs: [2]
+related_prs: [2, 3]
 delivery_refs: []
 affected_components:
   - session_report
@@ -91,7 +91,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Each format is accepted, shown under the takeaway and
   removed again. Other file types are refused with a plain message.
 - **Verification method:** Automated test and browser check
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`, `tests/test_workbench_api.py`
 
 ### REQ-004: Cut to the right moment
 
@@ -103,7 +103,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** With a marked start line, the cut starts and ends
   within 0.1 s of the times given by the telemetry.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`
 
 ### REQ-005: Search on social networks
 
@@ -117,7 +117,7 @@ The analyst described in SPEC-022.
   results, posts without media are left out, and results outside the dates are
   left out.
 - **Verification method:** Automated test with recorded replies
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_social.py`
 
 ### REQ-006: Links for the other networks
 
@@ -129,7 +129,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Each link holds the event and season, and the
   application sends no request to those sites.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_social.py`
 
 ### REQ-007: No download from a network
 
@@ -142,7 +142,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Choosing a result stores its author and link, and no
   media file is written.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_social.py`, Implementation notes
 
 ### REQ-008: Source under the media
 
@@ -152,7 +152,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** A file without a source is refused, and the source
   appears in the HTML and Markdown reports.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`
 
 ### REQ-009: Media is kept
 
@@ -162,7 +162,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** A rebuilt report has the same media under the same
   takeaways.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`
 
 ## Non-functional requirements
 
@@ -176,7 +176,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Larger input is reduced to these limits, and a longer
   range is refused with a plain message.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`
 
 ## Security and privacy considerations
 
@@ -190,7 +190,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** A renamed text file is refused, and the result holds
   no location.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`, `tests/test_workbench_api.py`
 
 ### SEC-002: Safe search results
 
@@ -201,7 +201,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Markup in a post is shown as text, and no report file
   holds a sign-in.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_social.py`, `tests/test_media.py`
 
 ## Data model impact
 
@@ -212,7 +212,7 @@ The analyst described in SPEC-022.
 - **Rationale:** The owner asked for direct embedding.
 - **Acceptance criteria:** The page plays its video offline and holds no iframe.
 - **Verification method:** Automated test and browser check
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_media.py`
 
 ### DATA-002: Session date
 
@@ -222,7 +222,7 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** The gateway fills the date, and older files without
   it still open.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_fastf1_gateway.py`
 
 ## API impact
 
@@ -233,7 +233,7 @@ The analyst described in SPEC-022.
 - **Rationale:** The application needs it.
 - **Acceptance criteria:** Every operation has a test.
 - **Verification method:** Automated test
-- **Evidence location:** Filled at implementation
+- **Evidence location:** `tests/test_workbench_api.py`
 
 ## UI or UX impact
 
@@ -246,12 +246,13 @@ The analyst described in SPEC-022.
 - **Acceptance criteria:** Both ways work at 390 px and 1440 px without
   horizontal scrolling of the page.
 - **Verification method:** Browser check
-- **Evidence location:** Filled at implementation
+- **Evidence location:** Implementation notes
 
 ## Configuration impact
 
 - One new dependency that brings ffmpeg, so the analyst installs nothing by hand.
-- An optional Mastodon server name. The default is `mastodon.social`.
+- An optional Mastodon server name, `F1TC_MASTODON_SERVER`. The default is
+  `mastodon.social`.
 
 ## Error handling
 
@@ -274,20 +275,20 @@ All requirements above pass their verification.
 
 | Requirement ID | Acceptance criterion | Verification method | Test / command / manual check | Evidence location | PR reference |
 | -------------- | -------------------- | ------------------- | ----------------------------- | ----------------- | ------------ |
-| REQ-003 | The analyst's own files | Automated test and browser check | Filled at implementation | | |
-| REQ-004 | Cut to the right moment | Automated test | Filled at implementation | | |
-| REQ-005 | Search on social networks | Automated test with recorded replies | Filled at implementation | | |
-| REQ-006 | Links for the other networks | Automated test | Filled at implementation | | |
-| REQ-007 | No download from a network | Automated test | Filled at implementation | | |
-| REQ-008 | Source under the media | Automated test | Filled at implementation | | |
-| REQ-009 | Media is kept | Automated test | Filled at implementation | | |
-| NFR-001 | Small files | Automated test | Filled at implementation | | |
-| SEC-001 | Safe files | Automated test | Filled at implementation | | |
-| SEC-002 | Safe search results | Automated test | Filled at implementation | | |
-| DATA-001 | Portable media | Automated test and browser check | Filled at implementation | | |
-| DATA-002 | Session date | Automated test | Filled at implementation | | |
-| API-001 | Media operations | Automated test | Filled at implementation | | |
-| UX-001 | Add media in Explore | Browser check | Filled at implementation | | |
+| REQ-003 | The analyst's own files | Automated test and browser check | `FileTests`, `test_a_file_goes_from_the_analyst_into_the_report`, browser | `tests/test_media.py`, `tests/test_workbench_api.py` | 3 |
+| REQ-004 | Cut to the right moment | Automated test | `StartLineTests` | `tests/test_media.py` | 3 |
+| REQ-005 | Search on social networks | Automated test with recorded replies | `SocialSearchTests` | `tests/test_social.py` | 3 |
+| REQ-006 | Links for the other networks | Automated test | `test_the_other_networks_get_links_only` | `tests/test_social.py` | 3 |
+| REQ-007 | No download from a network | Automated test | `test_the_other_networks_get_links_only`, browser | `tests/test_social.py`, Implementation notes | 3 |
+| REQ-008 | Source under the media | Automated test | `test_a_source_is_needed_and_links_are_safe` | `tests/test_media.py` | 3 |
+| REQ-009 | Media is kept | Automated test | `test_media_is_kept_until_the_takeaway_goes` | `tests/test_media.py` | 3 |
+| NFR-001 | Small files | Automated test | `test_large_videos_are_reduced`, `test_a_noisy_video_of_full_length_stays_under_the_limit` | `tests/test_media.py` | 3 |
+| SEC-001 | Safe files | Automated test | `FileTests`, `test_media_problems_get_a_message` | `tests/test_media.py`, `tests/test_workbench_api.py` | 3 |
+| SEC-002 | Safe search results | Automated test | `SocialSearchTests`, `test_a_source_is_needed_and_links_are_safe` | `tests/test_social.py`, `tests/test_media.py` | 3 |
+| DATA-001 | Portable media | Automated test and browser check | `test_media_is_inside_the_page_and_next_to_the_markdown`, browser | `tests/test_media.py` | 3 |
+| DATA-002 | Session date | Automated test | Gateway test of the session date | `tests/test_fastf1_gateway.py` | 3 |
+| API-001 | Media operations | Automated test | Media tests of `ReportApiTests` | `tests/test_workbench_api.py` | 3 |
+| UX-001 | Add media in Explore | Browser check | Chromium at 1440 px and 390 px | Implementation notes | 3 |
 
 ## Test plan
 
@@ -318,20 +319,20 @@ the page stays self-contained. This specification adds media to it.
 
 | Requirement ID | Design / component | Implementation (file/function) | Test | Status |
 | -------------- | ------------------ | ------------------------------ | ---- | ------ |
-| REQ-003 | Filled at implementation | | | Not started |
-| REQ-004 | Filled at implementation | | | Not started |
-| REQ-005 | Filled at implementation | | | Not started |
-| REQ-006 | Filled at implementation | | | Not started |
-| REQ-007 | Filled at implementation | | | Not started |
-| REQ-008 | Filled at implementation | | | Not started |
-| REQ-009 | Filled at implementation | | | Not started |
-| NFR-001 | Filled at implementation | | | Not started |
-| SEC-001 | Filled at implementation | | | Not started |
-| SEC-002 | Filled at implementation | | | Not started |
-| DATA-001 | Filled at implementation | | | Not started |
-| DATA-002 | Filled at implementation | | | Not started |
-| API-001 | Filled at implementation | | | Not started |
-| UX-001 | Filled at implementation | | | Not started |
+| REQ-003 | session_report/media.py | `session_report/media.py`, `MediaEditor.tsx` | `tests/test_media.py`, `tests/test_workbench_api.py` | Implemented |
+| REQ-004 | Explorer.lap_moments | `Explorer.lap_moments`, `media.cut` | `tests/test_media.py` | Implemented |
+| REQ-005 | social.py | `social.py` | `tests/test_social.py` | Implemented |
+| REQ-006 | social.search_links | `social.search_links` | `tests/test_social.py` | Implemented |
+| REQ-007 | social.py | `social.py`, `MediaEditor.tsx` | `tests/test_social.py`, Implementation notes | Implemented |
+| REQ-008 | media.check_source | `media.check_source`, `page.py` | `tests/test_media.py` | Implemented |
+| REQ-009 | service.write_report | `service.write_report` | `tests/test_media.py` | Implemented |
+| NFR-001 | session_report/media.py | `session_report/media.py` | `tests/test_media.py` | Implemented |
+| SEC-001 | media.receive | `media.receive`, `ui/reports.py` | `tests/test_media.py`, `tests/test_workbench_api.py` | Implemented |
+| SEC-002 | social.py | `social.py`, `media.is_web_link` | `tests/test_social.py`, `tests/test_media.py` | Implemented |
+| DATA-001 | page.py | `page.py`, `media.collect` | `tests/test_media.py` | Implemented |
+| DATA-002 | data/models.py | `data/models.py`, `data/gateways/fastf1.py` | `tests/test_fastf1_gateway.py` | Implemented |
+| API-001 | ui/reports.py | `ui/reports.py` | `tests/test_workbench_api.py` | Implemented |
+| UX-001 | MediaEditor.tsx | `MediaEditor.tsx` | Implementation notes | Implemented |
 
 ## Implementation notes
 
@@ -341,6 +342,18 @@ the page stays self-contained. This specification adds media to it.
 - **Assumption, one media item:** a takeaway holds one image or one video, to keep
   reports short and light.
 - **Assumption, limits:** the values in NFR-001 are chosen for reading on a phone.
+- **Assumption, dates:** the search covers the day of the session and the next day,
+  in UTC. Without a date in the source, posts of any date are shown.
+- **Assumption, labelled posts:** posts marked as sensitive are left out.
+- **Uploads:** an original waits up to a day in `reports/.media`, so it can be cut
+  again. Only the prepared copy goes into a report.
+- **HDR:** phones film in HDR, so such a video is converted to normal colours.
+- **Browser check, 2026-12-26:** on Bahrain 2022 qualifying, at 390 px and 1440 px:
+  search, choice of a post, a cut from the start line, saving, editing and
+  playback in the report. No page error, no horizontal overflow, no iframe and no
+  network request from the report. Previews of posts were replaced by a test image.
+- **Real search, 2026-12-26:** 80 posts for the Dutch Grand Prix of 2026, 14 of them
+  videos. Older sessions have few.
 - **Not tested:** playback of an embedded video on a real iPhone.
 
 ## Spec amendments

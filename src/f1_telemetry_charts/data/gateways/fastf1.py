@@ -6,6 +6,7 @@ tests do not depend on FastF1 unless this gateway is used.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -179,6 +180,7 @@ def _session_to_dataset(
             session=_string_or_none(getattr(session, "name", None)) or query.session,
             round_number=getattr(event, "RoundNumber", None),
             official_name=str(getattr(session, "name", query.session)),
+            starts_at=_session_start(session),
         ),
         drivers=drivers,
         laps=lap_records,
@@ -1147,6 +1149,17 @@ def _coalesced_position_columns(telemetry: Any) -> Any:
             telemetry[column] = telemetry[position_column]
             telemetry = telemetry.drop(columns=[position_column])
     return telemetry
+
+
+def _session_start(session: Any) -> datetime | None:
+    """FastF1 gives the start in UTC, without saying so."""
+
+    start = getattr(session, "date", None)
+    if _is_missing(start) or not isinstance(start, datetime):
+        return None
+    if hasattr(start, "to_pydatetime"):
+        start = start.to_pydatetime(warn=False)
+    return start if start.tzinfo else start.replace(tzinfo=timezone.utc)
 
 
 def _string_or_none(value: Any) -> str | None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import sys
 import tempfile
 import types
@@ -54,6 +55,9 @@ class FastF1GatewayTests(unittest.TestCase):
 
         self.assertEqual(dataset.metadata.season, 2023)
         self.assertEqual(dataset.metadata.event, "Bahrain Grand Prix")
+        self.assertEqual(
+            dataset.metadata.starts_at, datetime(2023, 3, 5, 15, 0, tzinfo=timezone.utc)
+        )
         self.assertEqual(dataset.provenance.provider, "FastF1")
         self.assertEqual(dataset.drivers[0].abbreviation, "VER")
         self.assertEqual(dataset.drivers[0].classification_position, 1)
@@ -510,6 +514,7 @@ def _samples_by_lap(samples):
 
 class _FakeSession:
     name = "Race"
+    date = datetime(2023, 3, 5, 15, 0)
     event = types.SimpleNamespace(RoundNumber=1)
 
     def __init__(self) -> None:

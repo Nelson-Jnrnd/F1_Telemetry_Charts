@@ -14,9 +14,9 @@ Spec report
 
 Draft:               none
 In review:           none
-Approved:            SPEC-023
+Approved:            none
 In implementation:   none
-Implemented:         SPEC-001; SPEC-002; SPEC-003; SPEC-004; SPEC-005; SPEC-006; SPEC-007; SPEC-008; SPEC-022
+Implemented:         SPEC-001; SPEC-002; SPEC-003; SPEC-004; SPEC-005; SPEC-006; SPEC-007; SPEC-008; SPEC-022; SPEC-023
 Superseded:          SPEC-009 to SPEC-021
 Needs human decision: none
 Missing verification: none identified

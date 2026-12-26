@@ -11,8 +11,9 @@ _Last updated: 2026-12-26._
 
 ## Snapshot
 
-- **Current phase:** SPEC-023, media in session reports, is approved. No code yet.
-- **Linked specs:** SPEC-001 to SPEC-008 and SPEC-022 are implemented. SPEC-022
+- **Current phase:** SPEC-023, media in session reports, is implemented in
+  pull request 3.
+- **Linked specs:** SPEC-001 to SPEC-008, SPEC-022 and SPEC-023 are implemented. SPEC-022
   supersedes SPEC-009 to SPEC-021.
 - **Canonical branch:** `chatbot`.
-- **Recommended next action:** implement SPEC-023 in its own pull request.
+- **Recommended next action:** the owner tries the media form and merges pull request 3.
