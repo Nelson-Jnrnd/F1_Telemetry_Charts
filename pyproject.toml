@@ -16,7 +16,9 @@ dependencies = [
   "fastapi>=0.115",
   "fastf1>=3.10",
   "httpx2>=0.28",
+  "imageio-ffmpeg>=0.6",
   "matplotlib>=3.8",
+  "pillow>=10.0",
   "pydantic>=2.0",
   "uvicorn[standard]>=0.30"
 ]

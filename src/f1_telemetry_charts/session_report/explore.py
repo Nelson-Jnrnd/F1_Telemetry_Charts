@@ -540,6 +540,26 @@ class Explorer:
             raise ReportError("There is not enough telemetry to compare these laps.")
         return comparison
 
+    def lap_moments(self, view: View, driver: str) -> tuple[float, float]:
+        """Seconds from the start line to both ends of a best-lap view."""
+
+        if view.kind != "lap":
+            raise ReportError("The start line can only be used with a best-lap view.")
+        comparison = self._comparison(self._drivers(view, least=2))
+        trace = next(
+            (item for item in (comparison.first, comparison.second) if item.driver == driver),
+            None,
+        )
+        if trace is None:
+            raise ReportError(f"{driver} is not in this comparison.")
+        start, end = self._range(view, 0.0, trace.distance[-1])
+        return tuple(
+            trace.elapsed[
+                min(range(len(trace.distance)), key=lambda item: abs(trace.distance[item] - at))
+            ]
+            for at in (start, end)
+        )
+
     def _lap(self, view: View) -> Answer:
         drivers = self._drivers(view, least=2)
         comparison = self._comparison(drivers)

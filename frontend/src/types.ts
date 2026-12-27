@@ -415,9 +415,55 @@ export type ReportView = {
 
 export type ReportStrength = "clear" | "close" | "few laps";
 
+export type ReportMediaSource = { own: boolean; author: string; link: string | null };
+
+export type ReportMedia = {
+  file: string;
+  source: ReportMediaSource;
+  start: number | null;
+  end: number | null;
+};
+
+export type PreparedMedia = {
+  file: string;
+  added_bytes: number;
+  start: number | null;
+  end: number | null;
+  message: string | null;
+};
+
+export type MediaUpload = {
+  upload_id: string;
+  kind: "image" | "video";
+  seconds: number | null;
+  ready: PreparedMedia | null;
+};
+
+export type VideoCut = { start: number; end: number } | { line: number; driver: string; view: ReportView };
+
+export type MediaPost = {
+  network: string;
+  author: string;
+  link: string;
+  published_at: string;
+  text: string;
+  kind: "image" | "video";
+  preview: string;
+};
+
+export type MediaSearch = {
+  words: string;
+  posts: MediaPost[];
+  messages: string[];
+  links: [string, string][];
+};
+
+export type ReportTakeawayDraft = { text: string; view: ReportView; media?: ReportMedia | null };
+
 export type ReportTakeaway = {
   text: string;
   view: ReportView;
+  media?: ReportMedia | null;
   basis: string;
   strength: ReportStrength;
 };

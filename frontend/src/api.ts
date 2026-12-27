@@ -1,4 +1,4 @@
-import type { AnalysisView, EventCatalog, ParameterDiagnostics, PlaybackPayload, PluginStatus, ReportAnswer, ReportExploration, ReportJob, ReportRequest, ReportSummary, ReportTakeaway, ReportView, TrackMapPayload } from "./types";
+import type { AnalysisView, EventCatalog, MediaSearch, MediaUpload, ParameterDiagnostics, PlaybackPayload, PluginStatus, PreparedMedia, ReportAnswer, ReportExploration, ReportJob, ReportRequest, ReportSummary, ReportTakeawayDraft, ReportView, TrackMapPayload, VideoCut } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -58,11 +58,43 @@ export function askReport(reportId: string, view: ReportView) {
   });
 }
 
-export function saveTakeaways(reportId: string, takeaways: Pick<ReportTakeaway, "text" | "view">[]) {
+export function saveTakeaways(reportId: string, takeaways: ReportTakeawayDraft[]) {
   return request<ReportSummary>(`/api/reports/${reportId}/takeaways`, {
     method: "PUT",
     headers: jsonHeaders,
-    body: JSON.stringify({ takeaways: takeaways.map(({ text, view }) => ({ text, view })) })
+    body: JSON.stringify({ takeaways: takeaways.map(({ text, view, media }) => ({ text, view, media: media ?? null })) })
+  });
+}
+
+export function mediaAddress(reportId: string, file: string) {
+  return `/api/reports/${reportId}/media/${file}`;
+}
+
+export function uploadMedia(reportId: string, file: File) {
+  return request<MediaUpload>(`/api/reports/${reportId}/media`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file
+  });
+}
+
+export function cutMedia(reportId: string, uploadId: string, cut: VideoCut) {
+  return request<PreparedMedia>(`/api/reports/${reportId}/media/${uploadId}/cut`, {
+    method: "POST",
+    headers: jsonHeaders,
+    body: JSON.stringify(cut)
+  });
+}
+
+export async function discardMedia(reportId: string, name: string) {
+  await request<string>(`/api/reports/${reportId}/media/${name}`, { method: "DELETE" });
+}
+
+export function searchMedia(reportId: string, words: string | null) {
+  return request<MediaSearch>(`/api/reports/${reportId}/media/search`, {
+    method: "POST",
+    headers: jsonHeaders,
+    body: JSON.stringify({ words })
   });
 }
 

@@ -51,7 +51,7 @@ Terminal alternatives: `Superseded`, `Archived`, `Rejected`.
 | SPEC-020 | Investigation Workbench UX | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-020-investigation-workbench-ux.md` |
 | SPEC-021 | Publication Integration, Migration, and Rollout | Superseded by SPEC-022 | Nelson Jeanrenaud | | [] | | `docs/specs/archived/SPEC-021-publication-integration-migration-rollout.md` |
 | SPEC-022 | One-Step Session Reports | Implemented | Nelson Jeanrenaud | | [1] | `02c4ba5` | `docs/specs/implemented/SPEC-022-one-step-session-reports.md` |
-| SPEC-023 | Media in Session Reports | Approved | Nelson Jeanrenaud | | [2] | | `docs/specs/approved/SPEC-023-media-in-session-reports.md` |
+| SPEC-023 | Media in Session Reports | Implemented | Nelson Jeanrenaud | | [2, 3] | | `docs/specs/implemented/SPEC-023-media-in-session-reports.md` |
 
 ## Specification programmes
 

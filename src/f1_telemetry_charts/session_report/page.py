@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import re
 from html import escape
 from pathlib import Path
 
 from f1_telemetry_charts.session_report.models import (
+    Media,
     SessionReport,
     Table,
     Takeaway,
@@ -20,7 +22,9 @@ TEXT_COLUMNS = {
 }
 
 
-def render_html(report: SessionReport, charts: dict[str, Path], theme: Theme) -> str:
+def render_html(
+    report: SessionReport, charts: dict[str, Path], theme: Theme, media: Path | None = None
+) -> str:
     title = escape(f"{report.title} – {report.subtitle}")
     navigation = "".join(
         f'<a href="#{section.section_id}">{escape(section.title)}</a>'
@@ -30,7 +34,7 @@ def render_html(report: SessionReport, charts: dict[str, Path], theme: Theme) ->
         f"<div><dt>{escape(label)}</dt><dd>{escape(value)}</dd></div>"
         for label, value in report.facts
     )
-    takeaways = "".join(_takeaway_html(item, charts) for item in report.takeaways)
+    takeaways = "".join(_takeaway_html(item, charts, media) for item in report.takeaways)
     if takeaways:
         navigation = f'<a href="#takeaways">Takeaways</a>{navigation}'
         takeaways = f'<section id="takeaways"><h2>Takeaways</h2>{takeaways}</section>'
@@ -97,6 +101,8 @@ def render_markdown(report: SessionReport, charts: dict[str, str]) -> str:
         label = STRENGTH_LABELS.get(item.strength)
         reading = f" **{label}.**" if label else ""
         lines += ["", f"{item.text}{reading}", "", f"_{item.basis.rstrip('.')}._"]
+        if item.media:
+            lines += ["", *_media_markdown(item.media)]
         if item.chart and item.chart.chart_id in charts:
             lines += ["", f"![{item.chart.title}]({charts[item.chart.chart_id]})"]
     for section in report.sections:
@@ -124,13 +130,49 @@ def _markdown_row(cells: list) -> str:
     return "| " + " | ".join(str(cell).replace("|", "\\|") for cell in cells) + " |"
 
 
-def _takeaway_html(item: Takeaway, charts: dict[str, Path]) -> str:
+def _media_markdown(item: Media) -> list[str]:
+    name, link = _source_text(item)
+    # Text from elsewhere must not become markup.
+    name = re.sub(r"([\\`*_\[\]<>()#!|])", r"\\\1", name)
+    lines = [f"![Added media](media/{Path(item.file).stem}.jpg)", ""]
+    if item.is_video:
+        lines += [f"[Play the video](media/{item.file})", ""]
+    return [*lines, f"Source: {name}{f' (<{link}>)' if link else ''}"]
+
+
+def _source_text(item: Media) -> tuple[str, str | None]:
+    source = item.source
+    return ("My own", None) if source.own else (source.author.strip(), source.link)
+
+
+def _media_html(item: Media, text: str, directory: Path) -> str:
+    picture = _data_uri(directory / f"{Path(item.file).stem}.jpg", "image/jpeg")
+    if item.is_video:
+        video = _data_uri(directory / item.file, "video/mp4")
+        shown = (
+            f'<video controls playsinline preload="metadata" poster="{picture}" src="{video}" '
+            f'aria-label="Video: {escape(text)}"></video>'
+        )
+    else:
+        shown = (
+            '<button type="button" aria-label="Enlarge the image">'
+            f'<img src="{picture}" alt="Image: {escape(text)}"></button>'
+        )
+    name, link = _source_text(item)
+    name = escape(name)
+    if link:
+        name = f'<a href="{escape(link)}" rel="noopener noreferrer">{name}</a>'
+    return f'<figure class="media">{shown}<p>Source: {name}</p></figure>'
+
+
+def _takeaway_html(item: Takeaway, charts: dict[str, Path], media: Path | None) -> str:
     label = STRENGTH_LABELS.get(item.strength)
     tag = f' <span class="tag">{label}</span>' if label else ""
     path = charts.get(item.chart.chart_id) if item.chart else None
     figure = _figure_html(None, item.chart.title, item.basis, path) if path else ""
+    added = _media_html(item.media, item.text, media) if item.media and media else ""
     note = "" if path else f"<small>{escape(item.basis)}</small>"
-    return f'<article><p class="takeaway">{escape(item.text)}{tag}</p>{note}{figure}</article>'
+    return f'<article><p class="takeaway">{escape(item.text)}{tag}</p>{added}{note}{figure}</article>'
 
 
 def _figure_html(chart_id: str | None, title: str, caption: str, path: Path) -> str:
@@ -153,8 +195,8 @@ def phone_version(path: Path) -> Path:
     return path.parent / "phone" / path.name
 
 
-def _data_uri(path: Path) -> str:
-    return f"data:image/png;base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
+def _data_uri(path: Path, kind: str = "image/png") -> str:
+    return f"data:{kind};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
 
 
 def _table_html(table: Table) -> str:
@@ -216,6 +258,10 @@ figure {{ margin: 0 0 36px; }}
 figure p {{ margin: 6px 0 0; }}
 figure p, .table p {{ color: {theme.muted}; font-size: 14px; max-width: 80ch; }}
 figure button {{ display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }}
+figure.media {{ max-width: 720px; }}
+figure.media :is(video, img) {{ display: block; width: auto; max-width: 100%; height: auto; max-height: 80vh; border-radius: 6px; }}
+figure.media p {{ overflow-wrap: anywhere; }}
+figure.media a {{ color: {theme.accent}; }}
 figure img {{ display: block; width: 100%; height: auto; }}
 .table {{ margin: 0 0 32px; }}
 .table p {{ margin: 2px 0 10px; }}

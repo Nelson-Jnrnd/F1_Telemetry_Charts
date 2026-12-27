@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -32,6 +33,8 @@ class SessionMetadata(BaseModel):
     session: str
     round_number: int | None = None
     official_name: str | None = None
+    # UTC, when the source gives it.
+    starts_at: datetime | None = None
 
 
 class DriverMetadata(BaseModel):

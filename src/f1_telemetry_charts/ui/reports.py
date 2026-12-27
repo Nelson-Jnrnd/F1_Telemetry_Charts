@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import zipfile
 from collections import OrderedDict
 from collections.abc import Callable
@@ -14,10 +15,12 @@ from threading import Lock
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from f1_telemetry_charts import social
 from f1_telemetry_charts.data import DataGatewayError
 from f1_telemetry_charts.data.models import SessionDataset
 from f1_telemetry_charts.session_report import (
@@ -30,6 +33,7 @@ from f1_telemetry_charts.session_report import (
     save_takeaways,
     write_report,
 )
+from f1_telemetry_charts.session_report import media as added_media
 
 SessionLoader = Callable[[int, str, str], SessionDataset]
 MAX_CACHED_SESSIONS = 2
@@ -51,6 +55,24 @@ class TakeawayList(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     takeaways: list[TakeawayDraft] = Field(max_length=MAX_TAKEAWAYS)
+
+
+class VideoCut(BaseModel):
+    """The part of a video to keep: two times, or a start line and a best-lap view."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: float | None = Field(default=None, allow_inf_nan=False)
+    end: float | None = Field(default=None, allow_inf_nan=False)
+    line: float | None = Field(default=None, allow_inf_nan=False)
+    driver: str | None = None
+    view: View | None = None
+
+
+class MediaSearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    words: str | None = Field(default=None, max_length=200)
 
 
 class ReportJob(BaseModel):
@@ -131,6 +153,31 @@ class ReportRunner:
             lambda: save_takeaways(self._explorer(folder), folder, drafts)
         ).result()
 
+    def cut(self, folder: Path, upload_id: str, wanted: VideoCut) -> dict[str, Any]:
+        start, end = wanted.start, wanted.end
+        if wanted.line is not None and wanted.view and wanted.driver:
+            view, driver = wanted.view, wanted.driver
+            first, last = self._worker.submit(
+                lambda: self._explorer(folder).lap_moments(view, driver)
+            ).result()
+            start, end = wanted.line + first, wanted.line + last
+        if start is None or end is None:
+            raise ReportError("Choose the start and the end of the video.")
+        return asdict(added_media.cut(self.uploads, upload_id, start, end))
+
+    def search(self, folder: Path, words: str | None) -> dict[str, Any]:
+        meta = self._worker.submit(
+            lambda: self._explorer(folder).dataset.metadata
+        ).result()
+        server = os.environ.get("F1TC_MASTODON_SERVER") or social.MASTODON_SERVER
+        return asdict(
+            social.search(meta.season, meta.event, meta.starts_at, words, server=server)
+        )
+
+    @property
+    def uploads(self) -> Path:
+        return self.reports_dir / added_media.UPLOADS
+
     def _explorer(self, folder: Path) -> Explorer:
         """The session behind a written report, loaded again when needed."""
 
@@ -207,6 +254,55 @@ def report_routes(runner: ReportRunner) -> APIRouter:
     def replace_takeaways(report_id: str, request: TakeawayList) -> dict[str, Any]:
         folder = _report_folder(runner.reports_dir, report_id)
         return _plain_errors(lambda: runner.save(folder, request.takeaways))
+
+    @router.post("/{report_id}/media")
+    async def add_media(report_id: str, request: Request) -> dict[str, Any]:
+        _report_folder(runner.reports_dir, report_id)
+        # A web page elsewhere cannot send this type without asking first.
+        if request.headers.get("content-type") != "application/octet-stream":
+            raise HTTPException(status_code=415, detail="Send the file as application/octet-stream.")
+        original = await run_in_threadpool(added_media.new_upload, runner.uploads)
+        size = 0
+        try:
+            with original.open("wb") as stream:
+                async for part in request.stream():
+                    size += len(part)
+                    if size > added_media.MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail="This file is over 500 MB.")
+                    await run_in_threadpool(stream.write, part)
+        except BaseException:
+            original.unlink(missing_ok=True)
+            raise
+        return await run_in_threadpool(
+            _plain_errors, lambda: asdict(added_media.receive(original))
+        )
+
+    @router.post("/{report_id}/media/search")
+    def search_media(report_id: str, request: MediaSearch) -> dict[str, Any]:
+        folder = _report_folder(runner.reports_dir, report_id)
+        return _plain_errors(lambda: runner.search(folder, request.words))
+
+    @router.post("/{report_id}/media/{upload_id}/cut")
+    def cut_media(report_id: str, upload_id: str, request: VideoCut) -> dict[str, Any]:
+        folder = _report_folder(runner.reports_dir, report_id)
+        return _plain_errors(lambda: runner.cut(folder, upload_id, request))
+
+    @router.get("/{report_id}/media/{name}")
+    def prepared_media(report_id: str, name: str) -> FileResponse:
+        """A prepared file, before or after it is saved in the report."""
+
+        folder = _report_folder(runner.reports_dir, report_id)
+        if name.endswith((".mp4", ".jpg")):
+            for place in (folder / "media", runner.uploads):
+                path = (place / name).resolve()
+                if path.parent == place.resolve() and path.is_file():
+                    return FileResponse(path)
+        raise HTTPException(status_code=404, detail="File not found.")
+
+    @router.delete("/{report_id}/media/{name}", status_code=204)
+    def discard_media(report_id: str, name: str) -> None:
+        _report_folder(runner.reports_dir, report_id)
+        added_media.discard(runner.uploads, name)
 
     @router.get("/{report_id}/download")
     def download_report(report_id: str) -> Response:

@@ -35,6 +35,32 @@ class View(BaseModel):
         return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:10]
 
 
+class Source(BaseModel):
+    """Where an added file comes from."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    own: bool = False
+    author: str = Field(default="", max_length=200)
+    link: str | None = Field(default=None, max_length=1000)
+
+
+class Media(BaseModel):
+    """An image or a video under a takeaway. The files live in ``media/``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    file: str = Field(pattern=r"^[0-9a-f]{12}\.(mp4|jpg)$")
+    source: Source
+    # The part of the original video that was kept, in seconds.
+    start: float | None = Field(default=None, allow_inf_nan=False)
+    end: float | None = Field(default=None, allow_inf_nan=False)
+
+    @property
+    def is_video(self) -> bool:
+        return self.file.endswith(".mp4")
+
+
 class TakeawayDraft(BaseModel):
     """A conclusion written by the analyst about a view."""
 
@@ -42,6 +68,7 @@ class TakeawayDraft(BaseModel):
 
     text: str = Field(min_length=1, max_length=1000)
     view: View
+    media: Media | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +78,7 @@ class Takeaway:
     basis: str
     strength: Strength = "clear"
     chart: Chart | None = None
+    media: Media | None = None
 
 
 @dataclass(frozen=True)
